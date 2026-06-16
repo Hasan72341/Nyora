@@ -1,0 +1,36 @@
+[submodule "nyora-shared"]
+	path = nyora-shared
+	url = https://github.com/Hasan72341/nyora-shared.git
+[submodule "nyora-mac"]
+	path = nyora-mac
+	url = https://github.com/Hasan72341/nyora-mac.git
+[submodule "nyora-linux"]
+	path = nyora-linux
+	url = https://github.com/Hasan72341/nyora-linux.git
+[submodule "nyora-windows"]
+	path = nyora-windows
+	url = https://github.com/Hasan72341/nyora-windows.git
+[submodule "nyora-android"]
+	path = nyora-android
+	url = https://github.com/Hasan72341/nyora-android.git
+[submodule "nyora-ios"]
+	path = nyora-ios
+	url = https://github.com/Hasan72341/nyora-ios.git
+[submodule "nyora-web"]
+	path = nyora-web
+	url = https://github.com/Hasan72341/nyora-web.git
+[submodule "nyora-ota-parsers"]
+	path = nyora-ota-parsers
+	url = https://github.com/Hasan72341/nyora-ota-parsers.git
+[submodule "nyora-js"]
+	path = nyora-js
+	url = https://github.com/Hasan72341/nyora-js.git
+[submodule "nyora-python"]
+	path = nyora-python
+	url = https://github.com/Hasan72341/nyora-python.git
+[submodule "homebrew-nyora"]
+	path = homebrew-nyora
+	url = https://github.com/Hasan72341/homebrew-nyora.git
+[submodule "nyora-site"]
+	path = nyora-site
+	url = https://github.com/Hasan72341/nyora-site.git
