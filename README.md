@@ -83,4 +83,4 @@ Free, ad-free, open-source. No account needed to read; sign in only to sync your
 
 ---
 
-*18 repositories in the Nyora project. Built on the open-source [Kotatsu](https://github.com/KotatsuApp/kotatsu-parsers) parser engine; not affiliated with Tachiyomi, Mihon, Kotatsu or Aidoku.*
+*19 repositories in the Nyora project. Built on the open-source [Kotatsu](https://github.com/KotatsuApp/kotatsu-parsers) parser engine; not affiliated with Tachiyomi, Mihon, Kotatsu or Aidoku.*
