@@ -33,7 +33,7 @@ This repository is the **index** of all Nyora repositories — start here.
 - **[nyora-web](https://github.com/Hasan72341/nyora-web)** — Browser SPA running the parser stack client-side.
 
 ### Content / parsers
-- **[nyora-ota-parsers](https://github.com/Hasan72341/nyora-ota-parsers)** — JavaScript manga-source parser bundle, delivered over-the-air (GitHub Pages).
+- **[nyora-ota-parsers](https://github.com/Hasan72341/nyora-ota-parsers)** — *Discontinued in v2.* Legacy JavaScript parser bundle from v1. v2 parses through the open-source Kotatsu engine — a hosted helper ([api.hasanraza.tech](https://api.hasanraza.tech)) for web / iOS / SDKs, and a local helper on desktop.
 
 ### SDKs & tooling
 - **[nyora-js](https://github.com/Hasan72341/nyora-js)** — Node.js / TypeScript SDK, CLI & TUI.
