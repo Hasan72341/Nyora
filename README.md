@@ -2,47 +2,84 @@
 
 **Nyora** is one free, ad-free, open-source (Apache-2.0) manga / manhwa / manhua
 reader across every major platform, with one synced library everywhere. Built on
-the open-source **Kotatsu** parser engine (~960 sources, 363 live health-checked
-working), with offline downloads and whole-page AI translation in the native apps.
+the open-source **Kotatsu** parser engine (~960 sources, **363 live health-checked
+working**), with offline downloads and whole-page AI translation in the native apps.
 
 **v2 = cloud-only client + Nyora Cloud Sync** — a self-hosted **FastAPI "Nyora Cloud"**
 backend ([stream.hasanraza.tech](https://stream.hasanraza.tech)) with **email + password**
-accounts (OAuth2 + JWT).
+accounts (OAuth2 + JWT). Parsing runs on the Kotatsu engine — a hosted helper
+([api.hasanraza.tech](https://api.hasanraza.tech)) for web / iOS / SDKs, and a **local**
+helper on desktop.
 
 Platforms: **Android** (2.1.6) · **iOS / iPadOS** (2.1.0) · **macOS / Windows / Linux**
 (2.0.6) · **Web**, plus **Python & JS SDKs** (both 2.0.3).
-Marketing site: [nyora.pages.dev](https://nyora.pages.dev)
+Marketing site & downloads: **[nyora.pages.dev](https://nyora.pages.dev)**
 
-This repository is the **index** of all Nyora repositories — start here.
-
-## Repositories
-
-### Core engine
-- **[nyora-shared](https://github.com/Hasan72341/nyora-shared)** — The shared Kotlin engine: manga-source parser runtime, local SQLDelight database, embedded REST server, and Nyora Cloud sync (self-hosted FastAPI backend, email + password / OAuth2 + JWT). Consumed by the desktop apps as a git submodule.
-
-### Desktop apps *(2.0.6)*
-- **[nyora-mac](https://github.com/Hasan72341/nyora-mac)** — macOS desktop app (Kotlin Multiplatform over the shared engine).
-- **[nyora-linux](https://github.com/Hasan72341/nyora-linux)** — Linux desktop app (Compose Multiplatform; `.deb` / `.rpm` / AppImage).
-- **[nyora-windows](https://github.com/Hasan72341/nyora-windows)** — Windows desktop app (Compose Multiplatform; x64 + ARM64).
-
-### Mobile apps
-- **[nyora-android](https://github.com/Hasan72341/nyora-android)** — Android app *(2.1.6)*.
-- **[nyora-ios](https://github.com/Hasan72341/nyora-ios)** — iOS / iPadOS app, native Swift *(2.1.0)*.
-
-### Web
-- **[nyora-web](https://github.com/Hasan72341/nyora-web)** — Browser SPA running the parser stack client-side.
-
-### Content / parsers
-- **[nyora-ota-parsers](https://github.com/Hasan72341/nyora-ota-parsers)** — *Discontinued in v2.* Legacy JavaScript parser bundle from v1. v2 parses through the open-source Kotatsu engine — a hosted helper ([api.hasanraza.tech](https://api.hasanraza.tech)) for web / iOS / SDKs, and a local helper on desktop.
-
-### SDKs & tooling
-- **[nyora-js](https://github.com/Hasan72341/nyora-js)** — Node.js / TypeScript SDK, CLI & TUI.
-- **[nyora-python](https://github.com/Hasan72341/nyora-python)** — Python SDK, CLI & TUI.
-- **[homebrew-nyora](https://github.com/Hasan72341/homebrew-nyora)** — Homebrew tap for installing Nyora.
-
-### Site
-- **[nyora-site](https://github.com/Hasan72341/nyora-site)** — Marketing + documentation site (Astro). *(private)*
+> This repository is the **index** of every Nyora repository — start here.
 
 ---
 
-*12 repositories in the Nyora project.*
+## 📱 Apps — the reader on every device
+
+| Repo | Platform | What it is |
+|---|---|---|
+| [**nyora-android**](https://github.com/Hasan72341/nyora-android) | Android 6+ | The Android app (Kotlin). Whole-page AI translation, offline downloads, cloud sync. *(2.1.6)* |
+| [**nyora-ios**](https://github.com/Hasan72341/nyora-ios) | iOS / iPadOS 15+ | Native Swift app; reader UI forked from **Aidoku** (GPLv3), Nyora cloud sources + sync. *(2.1.0)* |
+| [**nyora-mac**](https://github.com/Hasan72341/nyora-mac) | macOS 26+ | Native SwiftUI desktop app (Liquid Glass) over the shared engine. *(2.0.6)* |
+| [**nyora-linux**](https://github.com/Hasan72341/nyora-linux) | Linux (x86_64/arm64) | Compose Multiplatform desktop app — `.deb` / `.rpm` / portable. *(2.0.6)* |
+| [**nyora-windows**](https://github.com/Hasan72341/nyora-windows) | Windows (x64/ARM64) | Compose Multiplatform desktop app + Microsoft Store build. *(2.0.6)* |
+| [**nyora-web**](https://github.com/Hasan72341/nyora-web) | Any browser | A **100% client-side** reader PWA — no install, parsers run in-browser. |
+
+## ⚙️ Engine
+
+| Repo | What it is |
+|---|---|
+| [**nyora-shared**](https://github.com/Hasan72341/nyora-shared) | The shared **Kotlin engine** behind the desktop apps: Kotatsu parser runtime, SQLDelight store, a loopback REST server, downloads manager, and the Nyora Cloud sync client. Vendored by mac/linux/windows as a git submodule. |
+
+## 🧑‍💻 Developer SDKs — build your own manga reader
+
+| Repo | Install | What it is |
+|---|---|---|
+| [**nyora-python**](https://github.com/Hasan72341/nyora-python) | `pip install nyora` | The manga-reader **SDK for Python** — 363 working sources across 40 languages through one typed cloud API, plus a CLI and terminal reader. *(2.0.3)* |
+| [**nyora-js**](https://github.com/Hasan72341/nyora-js) | `npm i nyora-sdk` | The manga-reader **SDK for JavaScript / TypeScript** — same sources through one typed API, plus a CLI and TUI. *(2.0.3)* |
+
+## 🧩 Use Nyora sources in other readers
+
+| Repo | For | What it is |
+|---|---|---|
+| [**nyora-mihon**](https://github.com/Hasan72341/nyora-mihon) | Mihon / Tachiyomi | A single **fully-local** extension bundling the kotatsu-parsers engine (~900 sources parse **on-device**). Add its `index.min.json` as an extension repo. |
+| [**nyora-mihon-parser**](https://github.com/Hasan72341/nyora-mihon-parser) | Mihon / Tachiyomi | Generator that builds **one thin extension APK per Nyora source**, each proxied to the Nyora helper. |
+| [**nyora-mihon-repo**](https://github.com/Hasan72341/nyora-mihon-repo) | Mihon / Tachiyomi | Extension-repo index for the single "Nyora" extension (sources backed by the helper). |
+| [**nyora-aidoku**](https://github.com/Hasan72341/nyora-aidoku) | Aidoku | An **Aidoku source list** — Nyora sources as WASM `.aix`, installable in stock Aidoku. |
+
+## 🔐 Sources config & infrastructure
+
+| Repo | What it is |
+|---|---|
+| [**nyora-windows-parser**](https://github.com/Hasan72341/nyora-windows-parser) | Ed25519-**signed source-repository index** the desktop reader loads its sources from. |
+| [**nyora-android-switch**](https://github.com/Hasan72341/nyora-android-switch) | Remote Ed25519-signed **master switch** that toggles the Android app's sources on/off (Store-review-safe gate). |
+| [**nyora-ota-parsers**](https://github.com/Hasan72341/nyora-ota-parsers) | ⚠️ **Discontinued (v1).** The old JavaScript OTA parser bundle — replaced by the Kotatsu engine in v2. |
+
+## 🌐 Site & distribution
+
+| Repo | What it is |
+|---|---|
+| [**nyora-site**](https://github.com/Hasan72341/nyora-site) | Marketing + documentation site (Astro) — [nyora.pages.dev](https://nyora.pages.dev). |
+| [**homebrew-nyora**](https://github.com/Hasan72341/homebrew-nyora) | Homebrew tap — `brew tap Hasan72341/nyora && brew install --cask nyora`. |
+| [**Nyora**](https://github.com/Hasan72341/Nyora) | 👈 You are here — the project index. |
+
+---
+
+## Get Nyora
+
+- **Download the apps:** [nyora.pages.dev](https://nyora.pages.dev)
+- **Web app:** open [nyora.pages.dev](https://nyora.pages.dev) in any browser
+- **macOS (Homebrew):** `brew tap Hasan72341/nyora && brew install --cask nyora`
+- **Python SDK:** `pip install nyora` · **JS SDK:** `npm i nyora-sdk`
+- **In Mihon/Tachiyomi or Aidoku:** add the extension/source repos above
+
+Free, ad-free, open-source. No account needed to read; sign in only to sync your library across devices.
+
+---
+
+*18 repositories in the Nyora project. Built on the open-source [Kotatsu](https://github.com/KotatsuApp/kotatsu-parsers) parser engine; not affiliated with Tachiyomi, Mihon, Kotatsu or Aidoku.*
