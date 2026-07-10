@@ -28,7 +28,7 @@ Marketing site & downloads: **[nyora.pages.dev](https://nyora.pages.dev)**
 | [**nyora-mac**](https://github.com/Hasan72341/nyora-mac) | macOS 26+ | Native SwiftUI desktop app (Liquid Glass) over the shared engine. *(2.0.6)* |
 | [**nyora-linux**](https://github.com/Hasan72341/nyora-linux) | Linux (x86_64/arm64) | Compose Multiplatform desktop app — `.deb` / `.rpm` / portable. *(2.0.6)* |
 | [**nyora-windows**](https://github.com/Hasan72341/nyora-windows) | Windows (x64/ARM64) | Compose Multiplatform desktop app + Microsoft Store build. *(2.0.6)* |
-| [**nyora-web**](https://github.com/Hasan72341/nyora-web) | Any browser | A **100% client-side** reader PWA — no install, parsers run in-browser. |
+| [**nyora-web**](https://github.com/Hasan72341/nyora-web) | Any browser | A no-install reader **PWA** — reads through the Nyora helper (Kotatsu engine); UI + library run in the browser. |
 
 ## ⚙️ Engine
 
