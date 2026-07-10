@@ -65,7 +65,7 @@ Marketing site & downloads: **[nyora.pages.dev](https://nyora.pages.dev)**
 | Repo | What it is |
 |---|---|
 | [**nyora-site**](https://github.com/Hasan72341/nyora-site) | Marketing + documentation site (Astro) — [nyora.pages.dev](https://nyora.pages.dev). |
-| [**nyora-selfhost**](https://github.com/Hasan72341/nyora-selfhost) | Run Nyora **fully locally in Docker** — the web UI + the parser helper in one container (`docker compose up`), no cloud. |
+| [**nyora-docker**](https://github.com/Hasan72341/nyora-docker) | Run Nyora **fully locally in Docker** — the web UI + the parser helper in one container (`docker compose up`), no cloud. |
 | [**homebrew-nyora**](https://github.com/Hasan72341/homebrew-nyora) | Homebrew tap — `brew tap Hasan72341/nyora && brew install --cask nyora`. |
 | [**Nyora**](https://github.com/Hasan72341/Nyora) | 👈 You are here — the project index. |
 
