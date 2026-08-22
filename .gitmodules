@@ -1,6 +1,6 @@
 [submodule "nyora-shared"]
 	path = nyora-shared
-	url = https://github.com/Hasan72341/nyora-shared.git
+	url = https://github.com/Nyora-Manga/nyora-shared-datadriven.git
 [submodule "nyora-mac"]
 	path = nyora-mac
 	url = https://github.com/Hasan72341/nyora-mac.git
