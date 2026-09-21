@@ -802,14 +802,14 @@ class FoldSupport(private val activity: ComponentActivity) {
 
 ### Task 12: Verification on emulators
 
-**Files:** none in the app except fixes found; write results to `docs/android-data-driven-migration-2026-09-20.md` in the root repository (Task 13).
+**Files:** none in the app except the fixes listed in Step 1 and anything the runs uncover; write results to `docs/android-data-driven-migration-2026-09-20.md` in the root repository (Task 13).
 
-- [ ] **Step 1: Static gates**: `./gradlew :engine:lintDebug :app:lintDebug -q --console=plain` → `NewApi` list empty for Kotlin files; `./gradlew :app:testDebugUnitTest -q --console=plain` → green; `./gradlew :app:assembleDebug -q --console=plain`.
-- [ ] **Step 2: Resizable emulator**: `~/Library/Android/sdk/emulator/emulator -avd Resizable_Experimental -no-window -no-audio -no-boot-anim &`, wait for `adb wait-for-device shell getprop sys.boot_completed` = 1, `adb install -r app/build/outputs/apk/debug/app-debug.apk`, launch `com.nyora.hasan72341.debug/com.nyora.hasan72341.main.ui.MainActivity`. For each mode (`adb emu resize phone|foldable|tablet` and `adb emu fold`/`unfold`): screenshot home, explore, a source list (`adb shell am start` with the explore intent is not exposed; use `adb shell input tap` guided by `uiautomator dump`), details, reader. Save PNGs under the scratchpad and list them in the report. Check `adb logcat -d *:E | grep -i "nyora\|AndroidRuntime"` is free of crashes.
-- [ ] **Step 3: Older Android**: `sdkmanager "system-images;android-24;google_apis;arm64-v8a"`, `avdmanager create avd -n nyora-api24 -k "system-images;android-24;google_apis;arm64-v8a" -d pixel`, boot, install, launch; open explore, open MangaNato (`data:manganato`) and one Madara source, read a chapter, open the translate action once. Capture `logcat` for `FATAL EXCEPTION`. If API 24 fails to boot on this host, try `android-23;google_apis;arm64-v8a`, and record what was possible.
-- [ ] **Step 4: Fix anything found, re-run the static gates, commit** `fix: address emulator verification findings` (only if changes were needed).
-
----
+- [ ] **Step 1: Batched cleanup before the gates**: remove the dangling `<activity android:name="com.nyora.hasan72341.download.ui.list.DownloadsActivity" .../>` entry from `AndroidManifest.xml` (no Kotlin references it; it is the lint `MissingClass` error); confirm `testInstrumentationRunner 'com.nyora.hasan72341.HiltTestRunner'` in app/build.gradle; extend `SourceSettings.migrateRenamedPreferenceFiles` so per-source preference files named after the shipped spellings (`DD_<ID>` from v2.6–v2.7.3 installs, `JS_<ID>` from v2.1.6 installs) are moved to `data:<id>`; commit `fix: drop the dangling downloads activity and migrate per-source preference files from shipped spellings`.
+- [ ] **Step 2: Static gates**: `./gradlew :engine:lintDebug :app:lintDebug -q --console=plain` → `NewApi` list empty for Kotlin files and `MissingClass` gone; `./gradlew :app:testDebugUnitTest -PversionName=2.8.0 -q --console=plain` → green; `./gradlew :app:assembleDebug -q --console=plain`.
+- [ ] **Step 3: Resizable emulator**: `~/Library/Android/sdk/emulator/emulator -avd Resizable_Experimental -no-window -no-audio -no-boot-anim &`, wait for `adb wait-for-device shell getprop sys.boot_completed` = 1, `adb install -r app/build/outputs/apk/debug/app-debug.apk`, launch `com.nyora.hasan72341.debug/com.nyora.hasan72341.main.ui.MainActivity`. Discover the device states with `adb shell cmd device_state print-states` and switch with `adb shell cmd device_state state <id>` (phone, foldable open, foldable half-opened via `adb emu posture`/`adb emu fold`, tablet). For each mode screenshot home, explore, a source list, details and the reader (`adb exec-out screencap -p > file.png`, navigate with `adb shell input tap` guided by `adb shell uiautomator dump`). Save PNGs under the scratchpad and list them in the report. `adb logcat -d *:E | grep -iE "nyora|AndroidRuntime"` must be free of crashes.
+- [ ] **Step 4: Older Android**: boot the `nyora-api24` AVD (Android 7.0, arm64; `-no-window -no-audio -gpu swiftshader_indirect`), install, launch; open explore, open MangaNato (`data:manganato`) and one Madara source, read a chapter, trigger the translate action once. Capture `logcat` for `FATAL EXCEPTION`. If API 24 cannot boot on this host, record that and what was possible.
+- [ ] **Step 5: Real-database upgrade test**: the shipped v2.7.3 APK is at `<scratchpad>/release/27300.apk` (package `com.nyora.hasan72341`, schema 32, `DD_` sources, engine-id manga ids). On the API 24 or resizable emulator (`google_apis` images accept `adb root`): install it, add two favourites and read a chapter from a source, close the app; `adb root && adb pull /data/data/com.nyora.hasan72341/databases/ <scratchpad>/upgrade-db/` and `adb pull /data/data/com.nyora.hasan72341/shared_prefs/`; uninstall it; install `app-debug.apk` (package `com.nyora.hasan72341.debug`), launch once, force-stop, then `adb push` the pulled database files into `/data/data/com.nyora.hasan72341.debug/databases/` (same file names) and the `DD_*.xml`/`data:*.xml` preference files into its `shared_prefs/`, fix ownership with `chown` to the debug app's uid, and relaunch. Expected: the app opens with the favourites and history intact under `data:` sources, no `FATAL EXCEPTION`, and `sqlite3` (or `adb shell run-as com.nyora.hasan72341.debug sqlite3` if available) shows `sources.source` and `manga.source` only with `data:` names. Record the before/after row counts.
+- [ ] **Step 6: Fix anything found, re-run the static gates, commit** `fix: address emulator verification findings` (only if changes were needed).
 
 ### Task 13: Documentation and root repository pointer
 
@@ -819,3 +819,44 @@ class FoldSupport(private val activity: ComponentActivity) {
 - Root repo: `git add nyora-android docs/android-data-driven-migration-2026-09-20.md docs/superpowers/specs/2026-09-20-*.md docs/superpowers/plans/2026-09-20-*.md` and commit `feat(android): pin the data-driven source runtime, adaptive UI and crash fixes`.
 
 - [ ] Steps: write the record → commit in the root repository → final `git log --oneline -12` in both repositories for the report.
+
+---
+
+### Task 14: Upgrade path for databases written by the shipped v2.6–v2.7.3 builds
+
+**Files:**
+- Modify: `app/src/main/kotlin/com/nyora/hasan72341/core/db/migrations/Migration32To33.kt`
+- Create: `app/src/main/kotlin/com/nyora/hasan72341/core/db/migrations/LegacyMangaAliasMerge.kt` (the alias-merge SQL helpers ported from the sibling workspace's `Migration32To33`)
+- Create: `app/src/main/kotlin/com/nyora/hasan72341/core/db/migrations/StoredSourceUpgrade.kt` (pure functions)
+- Test: `app/src/test/kotlin/com/nyora/hasan72341/core/db/migrations/StoredSourceUpgradeTest.kt`
+
+**Interfaces:**
+- Consumes: `decodeStoredSourceName`, `canonicalDataSourceId`, `LEGACY_SOURCE_RENAMES`, `stableMangaId`, `canonicalLegacyMangaUrl`, `legacyParserSourceName` (Task 3).
+- Produces: `internal fun upgradedStoredSourceName(raw: String): String?` — `DD_<ID>` (bare or `{"name":...}`) → `data:<canonicalDataSourceId(id)>`; `JS_<ID>` → `data:<id lower-cased>` then `LEGACY_SOURCE_RENAMES`; already-canonical `data:` → itself after renames; `LOCAL`/`UNKNOWN` → null (untouched); `MIHON_*`, `mihon:*`, numeric → null (left for the existing purge). `internal fun upgradedMangaId(storedSourceName: String, url: String): String` = `stableMangaId(<id after data:>, url)` for data sources.
+
+Why: every release from v2.6 to v2.7.3 was built from the remote `main` lineage, whose schema-32 databases store sources as `DD_<catalogue id>` (bare and JSON-wrapped) and manga ids as the engine's relative href or `<source>|<url>`; v2.1.6 installs store `JS_<ID>`. Schema 33 never shipped, so `Migration32To33` is the one place both shapes are upgraded.
+
+- [ ] **Step 1: Failing tests**
+
+```kotlin
+class StoredSourceUpgradeTest {
+    @Test fun ddAndJsSpellingsBecomeCanonicalDataNames() {
+        assertEquals("data:hiperdex", upgradedStoredSourceName("DD_HIPERDEX"))
+        assertEquals("data:hiperdex", upgradedStoredSourceName("{\"name\":\"DD_HIPERDEX\"}"))
+        assertEquals("data:asurascans", upgradedStoredSourceName("DD_ASURASCANS_US"))
+        assertEquals("data:bananascan_com", upgradedStoredSourceName("JS_BANANASCAN_COM"))
+        assertEquals("data:manganato", upgradedStoredSourceName("JS_MANGANATO_GG"))
+        assertEquals("data:mangadex", upgradedStoredSourceName("data:mangadex"))
+        assertNull(upgradedStoredSourceName("LOCAL"))
+        assertNull(upgradedStoredSourceName("MIHON_123"))
+    }
+    @Test fun mangaIdsRekeyToTheLegacyHash() {
+        assertEquals("3412299933579011492", upgradedMangaId("data:mangadex", "/title/abc"))
+        assertEquals("3717704593480770000", upgradedMangaId("data:asurascans", "https://asurascans.com/comics/solo-leveling"))
+    }
+}
+```
+
+- [ ] **Step 2: Implement.** In `Migration32To33.migrate`, after the table creation: read every `sources` row and `manga` row (`manga_id, source, url`); for each stored source compute `upgradedStoredSourceName`; rewrite `sources` (INSERT OR IGNORE new spelling with the old row's flags, delete old) and `manga.source` (write the same form the row had: bare or `{"name":"..."}`); for each data-source manga row compute `upgradedMangaId`; when it differs from `manga_id`, merge the row into the canonical id using the alias-merge helpers (port `migrateAlias`, `mergeScrobblings`, `copyByMangaId` from `/Users/hasanraza/Desktop/kotatsu/Nyora-updated-2026-08-19/nyora-android/app/src/main/kotlin/com/nyora/hasan72341/core/db/migrations/Migration32To33.kt`, keeping their collision guard: an existing canonical row is only merged when its source+url match). Keep the existing MIHON/numeric purge. `Migration33To34` stays as is (it now mostly no-ops for upgraded rows). Chapter ids inside `manga.chapters` JSON and `history.chapter_id`/`bookmarks.chapter_id` written by the shipped builds are engine ids (`/manga/x/chapter-1`-style or `<source>|chapter|<url>`); re-key them the way Task 8's 33→34 chapter re-key does when the chapter url is available in the stored `chapters` blob.
+- [ ] **Step 3: Tests green; `./gradlew :app:assembleDebug -q --console=plain`; `:app:compileDebugAndroidTestKotlin`.** Commit `fix(db): upgrade databases written by the shipped v2.6–v2.7.3 builds to canonical data: sources and legacy manga ids`.
+
