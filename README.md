@@ -23,12 +23,12 @@ Marketing site & downloads: **[nyora.pages.dev](https://nyora.pages.dev)**
 
 | Repo | Platform | What it is |
 |---|---|---|
-| [**nyora-android**](https://github.com/Hasan72341/nyora-android) | Android 6+ | The Android app (Kotlin). Whole-page AI translation, offline downloads, cloud sync. *(2.1.6)* |
+| [**nyora-android**](https://github.com/Hasan72341/nyora-android) | Android 6+ | The Android app (Kotlin). Data-driven source engine (shared with desktop and web), whole-page AI translation, offline downloads, cloud sync, tablet and foldable layouts. |
 | [**nyora-ios**](https://github.com/Hasan72341/nyora-ios) | iOS / iPadOS 15+ | Native Swift app; reader UI forked from **Aidoku** (GPLv3), Nyora cloud sources + sync. *(2.1.0)* |
 | [**nyora-mac**](https://github.com/Hasan72341/nyora-mac) | macOS 26+ | Native SwiftUI desktop app (Liquid Glass) over the shared engine. *(2.0.6)* |
 | [**nyora-linux**](https://github.com/Hasan72341/nyora-linux) | Linux (x86_64/arm64) | Compose Multiplatform desktop app — `.deb` / `.rpm` / portable. *(2.0.6)* |
 | [**nyora-windows**](https://github.com/Hasan72341/nyora-windows) | Windows (x64/ARM64) | Compose Multiplatform desktop app + Microsoft Store build. *(2.0.6)* |
-| [**nyora-web**](https://github.com/Hasan72341/nyora-web) | Any browser | A no-install reader **PWA** — reads through the Nyora helper (Kotatsu engine); UI + library run in the browser. |
+| [**nyora-web**](https://github.com/Nyora-Manga/nyora-web) | Any browser | A no-install reader **PWA** — reads through the data-driven Nyora helper; UI + library run in the browser. See the [source audit](docs/source-migration-2026-09-17.md) for rollout status. |
 
 ## ⚙️ Engine
 
