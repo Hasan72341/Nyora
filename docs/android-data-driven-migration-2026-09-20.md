@@ -29,8 +29,8 @@ the next release. That decision is the user's; the upgrade path is tested either
   with core-library desugaring. The submodule is pinned to branch `android-sources-2026-09-20`
   (`f382276`), two commits ahead of the data repository's `main`: the September catalogue and
   engine repairs from the shared working tree, Hwago and EZmanga rows, and a regex named-group
-  shim so the engines run on Android 6 and 7. The pin is unpublished; CI bootstraps the
-  submodule from `.github/data-bootstrap/*.bundle` until it is pushed.
+  shim so the engines run on Android 6 and 7. The data branch was pushed and merged into the data repository's `main` (PR #1, `b32237c`) on
+  2026-09-23; the submodule now tracks `main` and the temporary CI bootstrap bundle is removed.
 - `DataDrivenCatalogue` loads `nyora/catalogue.json` (1107 rows; 836 browsable after dropping
   broken, dead-patched and retired rows) and refreshes it daily through `CatalogueRefreshWorker`
   from the pinned data branch; a cache written against another bundled catalogue is discarded on
@@ -111,13 +111,9 @@ Twenty-seven Minor findings are recorded in the branch's review artifacts for la
 
 ## Before release
 
-1. Push the data submodule branch: `git -C nyora-android/data push origin android-sources-2026-09-20`
-   (and merge it to the data repository's `main`), then delete `.github/data-bootstrap` and the
-   fallback in `.github/scripts/init-data-submodule.sh` as its header documents.
-2. Decide the lineage integration (see the note above) and set `versionName`/`versionCode` above
+1. Decide the lineage integration (see the note above) and set `versionName`/`versionCode` above
    2.7.3 / 27300 in `app/build.gradle` so an upgrade installs over the shipped build.
-3. Push `feature/data-driven-sources-2026-09-20` and open the pull request; CI needs the
-   `submodules: recursive` checkout that the branch adds.
+2. Merged: pull request #6 into `nyora-root`, followed by the submodule-on-main change.
 
 ## Known limits and follow-ups
 
