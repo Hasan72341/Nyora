@@ -1,24 +1,26 @@
-# Android data-driven source runtime, adaptive UI and crash fixes — 2026-09-20 to 2026-09-22
+# Android data-driven source runtime, adaptive UI and crash fixes — 2026-09-20 to 2026-09-24
 
 Branch `feature/data-driven-sources-2026-09-20` in `nyora-android`, built from the tree this
 repository pinned (`b8ed619`). Spec:
 [design](superpowers/specs/2026-09-20-android-data-driven-sources-and-adaptive-ui-design.md);
 plan: [tasks 0–14](superpowers/plans/2026-09-20-android-data-driven-sources-and-adaptive-ui.md).
-Final head: ``61e7f55` (33 commits on top of `b8ed619`, one author, no attribution trailers)`. Nothing was pushed, tagged or released.
+The original implementation was re-authored as `b24aadirohi` and merged through Android PR #6 into
+`nyora-root`; PR #7 moved the data submodule to published `main`. The integration with Android
+`main` and version 2.8.0 are described below. No release has been tagged or published.
 
 ## Lineage note (read first)
 
 The tree this repository pins is the v2.1.6 base (`dc4a163`) plus the unified-backup and identity
 work from August and September. The releases v2.6, v2.7.1 and v2.7.3 were built from
 `nyora-android`'s remote `main`, which is the same v2.1.6 base plus 90 other commits: a JitPack
-data-driven runtime with `DD_`-prefixed source names and engine-id manga ids, MangaBaka discovery,
+data-driven runtime with `DD_`-prefixed source names and engine-id manga ids, AniList discovery,
 tracking sync, library sections and Play compliance. The local clone was shallow, which hid this.
 
 This branch therefore ships its own data-driven runtime on the pinned tree and, in addition,
 upgrades databases written by the shipped v2.6–v2.7.3 builds (schema 32 with `DD_` sources) and by
-v2.1.6 (`JS_` sources) in one migration. The two continuations still need an integration decision:
-rebase this branch onto `main`, cherry-pick `main`'s features onto this tree, or ship this tree as
-the next release. That decision is the user's; the upgrade path is tested either way.
+v2.1.6 (`JS_` sources) in one migration. The integration branch merges `nyora-root` into the
+shipped `main` lineage, preserving its self-hosted sync, tracking, library sections and Play
+permission changes together with the compiled engine, backup identities and adaptive layouts.
 
 ## What changed
 
@@ -26,8 +28,7 @@ the next release. That decision is the user's; the upgrade path is tested either
 
 - New Gradle module `:engine` compiles the `nyora-data-driven` checkout (`data/` submodule,
   49 engines, `EngineRegistry`, catalogue model) as an Android library against `android.jar`
-  with core-library desugaring. The submodule is pinned to branch `android-sources-2026-09-20`
-  (`f382276`), two commits ahead of the data repository's `main`: the September catalogue and
+  with core-library desugaring. The submodule is pinned at `b32237c` and tracks the data repository's `main`, carrying the September catalogue and
   engine repairs from the shared working tree, Hwago and EZmanga rows, and a regex named-group
   shim so the engines run on Android 6 and 7. The data branch was pushed and merged into the data repository's `main` (PR #1, `b32237c`) on
   2026-09-23; the submodule now tracks `main` and the temporary CI bootstrap bundle is removed.
@@ -111,9 +112,9 @@ Twenty-seven Minor findings are recorded in the branch's review artifacts for la
 
 ## Before release
 
-1. Decide the lineage integration (see the note above) and set `versionName`/`versionCode` above
-   2.7.3 / 27300 in `app/build.gradle` so an upgrade installs over the shipped build.
-2. Merged: pull request #6 into `nyora-root`, followed by the submodule-on-main change.
+The integration sets `versionName` to `2.8.0` and `versionCode` to `28000`. Signing, tagging and
+publishing a release remain separate from this integration. The existing AniList client secret
+in the mobile resources remains a pre-existing release follow-up.
 
 ## Known limits and follow-ups
 
@@ -124,3 +125,42 @@ Twenty-seven Minor findings are recorded in the branch's review artifacts for la
   decided; a v2.7.3 user who relied on Mihon extensions loses those library rows.
 - Deferred minors from every task review are recorded in the branch's ledger
   (`.superpowers/sdd/…/progress.md`, git-ignored) and in `final-review-findings.md` there.
+
+## Integration into the shipped main lineage (2026-09-23)
+
+The integration starts from Android `main` at `c6b84d2` and merges `nyora-root` at `02e6412`.
+All 30 conflict files are resolved. Main's self-hosted account/sync protocol, tracking sync,
+library sections, AniList discovery and Play permission removals coexist with the compiled
+`:engine`, canonical identities, backup/sync barriers and adaptive layouts. The removed source
+URL onboarding flow is not restored. Release ProGuard rules and the DomainVault startup order
+are reconciled, and all build workflows initialize the published data submodule.
+
+Version is **2.8.0 / 28000**. Final integration review additionally fixed two upgrade issues:
+legacy parser-token preference files now follow the same canonical mapping as stored source
+identities, and tracking pulls collapse aliases per tracker/manga before applying the newest
+update or tombstone.
+
+Fresh local verification includes 223 unit tests (zero failures/errors, one existing skip),
+app/engine lint, debug and instrumentation APK assembly, and release R8 minification. All five
+targeted database migration tests pass on Android 7. A saved database extracted from the shipped
+v2.7.3 APK migrates from schema 32 to 34 on Android 7, preserving its two favourites and one
+history row; the resulting source table has 839 canonical `data:` entries and no legacy entries.
+The application opens the migrated library without a crash. The two pre-existing all-history
+migration tests (`versions`, `migrateAll`) have incomplete assertions/schema fixtures and are
+not included in those five targeted cases.
+
+The rebuilt APK also passes the API 37 phone/tablet/fold-size smoke: MangaRead browse, Martial
+Peak details with 3,864 chapters, chapter 1 page images and page advance. Tablet resizing preserves
+the reader page, and tablet/half-open fold dimensions display two-pane details and chapters.
+Physical hinge occlusion remains untested; ManhwaZ returned a network error and some remote
+covers remained placeholders. No application crash was recorded during the checks.
+
+The first PR CI run failed in SDK setup because the setup action defaults to the retired `tools`
+package. All five Android workflows now explicitly request `platform-tools`; workflow syntax
+validation passes.
+
+Merged through [Android PR #8](https://github.com/Nyora-Manga/nyora-android/pull/8), opened by
+`b24aadirohi` and merged by `Hasan72341`, into `main` at
+`b4c8da2c86e13745d4257fc8e135d38fcfa51c6f` (2026-09-24 IST). The final
+[GitHub debug-build check](https://github.com/Nyora-Manga/nyora-android/actions/runs/35902187683)
+passed. The root repository pins that merge; no tag or public release was created.
