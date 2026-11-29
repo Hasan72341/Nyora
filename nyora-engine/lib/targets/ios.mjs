@@ -46,7 +46,7 @@ async function testCount(host) {
  */
 export async function build(ctx, { native = 'auto', outDir } = {}) {
   const host = hostDir(ctx.workspace, 'ios');
-  ctx.log.step('ios: ./gradlew test in nyora-ios-engine (engine + glue on the JVM)');
+  ctx.log.step('ios: ./gradlew test in nyora-ios/engine (engine + glue on the JVM)');
   await gradle(host, ['test'], { jdk: ctx.jdk, extraArgs: ctx.quiet ? ['-q'] : [] });
   const tests = await testCount(host);
   ctx.log.ok(`${tests.tests} tests, ${tests.failures} failures`);
@@ -57,7 +57,7 @@ export async function build(ctx, { native = 'auto', outDir } = {}) {
   const manifest = { host: 'ios', dataCommit: ctx.engine.git.commit, artifacts: [], checks: { jvmTests: tests, gluon: gluon || null, xcode } };
   if (!wantNative) {
     const why = !gluon ? 'Gluon GraalVM 22.1 not found (GRAALVM_HOME or ~/.gluon/graalvm)' : !xcode ? 'xcodebuild not available' : 'skipped';
-    ctx.log.warn(`ios: xcframework not built here: ${why}. Engine CI (nyora-ios-engine build.yml) publishes it as the engine-latest release.`);
+    ctx.log.warn(`ios: xcframework not built here: ${why}. Run with --native on a Mac with Gluon 22.1 to refresh nyora-ios/vendor/nyora-engine.`);
     manifest.notes = ['xcframework skipped: ' + why];
     return manifest;
   }
@@ -73,6 +73,6 @@ export async function build(ctx, { native = 'auto', outDir } = {}) {
   ctx.log.ok(`NyoraEngine.xcframework ${(size / 1e6).toFixed(1)} MB, entry points ${exported.join(' ')}`);
   manifest.artifacts.push({ path: join(out, 'NyoraEngine.xcframework'), dylibSha256: sha256(readFileSync(dylib)), bytes: size });
   manifest.checks.entryPoints = exported;
-  manifest.notes = ['nyora-ios release.yml downloads engine-latest from nyora-ios-engine; push nyora-ios-engine (data pointer) so CI republishes it'];
+  manifest.notes = ['the xcframework is committed in nyora-ios/vendor/nyora-engine (git LFS); commit nyora-ios so its CI builds against it'];
   return manifest;
 }

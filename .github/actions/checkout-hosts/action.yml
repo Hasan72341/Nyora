@@ -2,11 +2,15 @@ name: Check out the engine hosts
 description: >
   Clones every host the engine compiler drives, each at the branch it ships from and with its
   nyora-data-driven submodule, into the sibling paths nyora-engine expects next to this checkout.
-  nyora-shared-datadriven and nyora-ios-engine are private Nyora-Manga repositories: reading them
-  needs a token with contents:read on them (GITHUB_TOKEN reaches only this repository).
+  nyora-shared-datadriven is a private Nyora-Manga repository: it is read over SSH with a read-only
+  deploy key (GITHUB_TOKEN reaches only this repository), and its public data submodule is then
+  fetched over HTTPS because a deploy key opens exactly one repository.
 inputs:
+  helper-ssh-key:
+    description: Private half of the read-only deploy key registered on Nyora-Manga/nyora-shared-datadriven.
+    required: true
   token:
-    description: Token used for every host checkout.
+    description: Token used for the public host checkouts.
     required: false
     default: ${{ github.token }}
 runs:
@@ -18,8 +22,11 @@ runs:
         repository: Nyora-Manga/nyora-shared-datadriven
         ref: feat/desktop-parity
         path: nyora-shared-datadriven
-        submodules: true
-        token: ${{ inputs.token }}
+        ssh-key: ${{ inputs.helper-ssh-key }}
+        persist-credentials: false
+    - name: nyora-shared-datadriven/data (public, over HTTPS)
+      shell: bash
+      run: git -C nyora-shared-datadriven submodule update --init data
     - name: nyora-android
       uses: actions/checkout@v4
       with:
@@ -28,12 +35,12 @@ runs:
         path: nyora-android
         submodules: true
         token: ${{ inputs.token }}
-    - name: nyora-ios-engine
+    - name: nyora-ios (the engine glue lives in engine/, its data submodule at engine/data)
       uses: actions/checkout@v4
       with:
-        repository: Nyora-Manga/nyora-ios-engine
+        repository: Hasan72341/nyora-ios
         ref: feature/wip-2026-08-08
-        path: nyora-ios-engine
+        path: nyora-ios
         submodules: true
         token: ${{ inputs.token }}
     - name: nyora-desktop

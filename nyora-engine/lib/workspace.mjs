@@ -14,7 +14,7 @@ export const HOSTS = {
     role: 'cloud helper (api.nyora.xyz, serves nyora-web) and the desktop helper jar',
   },
   android: { repo: 'nyora-android', data: 'data', role: ':engine module compiled into the APK' },
-  ios: { repo: 'nyora-ios-engine', data: 'data', role: 'NyoraEngine.xcframework (GraalVM native image)' },
+  ios: { repo: 'nyora-ios/engine', data: 'data', role: 'NyoraEngine.xcframework (GraalVM native image)' },
 };
 
 /** Every buildable target and the host checkout it compiles from. */
@@ -37,7 +37,7 @@ export function findWorkspace(start = process.cwd()) {
   }
   const own = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
   if (looksLikeWorkspace(own)) return own;
-  throw new Error('Nyora workspace not found (a directory holding nyora-shared-datadriven, nyora-android and nyora-ios-engine); set NYORA_WORKSPACE');
+  throw new Error('Nyora workspace not found (a directory holding nyora-shared-datadriven, nyora-android and nyora-ios/engine); set NYORA_WORKSPACE');
 }
 
 const looksLikeWorkspace = (dir) => Object.values(HOSTS).every((h) => existsSync(join(dir, h.repo)));

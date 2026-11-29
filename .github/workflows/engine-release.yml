@@ -3,8 +3,9 @@ name: Engine release
 # One engine commit, every host. Checks out each host repository next to this one (see
 # .github/actions/checkout-hosts), pins the nyora-data-driven commit in every host's data submodule,
 # runs the release gate, then each host's own build glue through nyora-engine, and uploads the
-# manifests. Two hosts are private Nyora-Manga repositories: the SUBMODULES_TOKEN secret must be a
-# token with contents:read on them (GITHUB_TOKEN only reaches this repository).
+# manifests. One host (nyora-shared-datadriven) is a private Nyora-Manga repository: the HELPER_DEPLOY_KEY
+# secret is the private half of a read-only deploy key registered on it (GITHUB_TOKEN only reaches
+# this repository).
 
 on:
   workflow_dispatch:
@@ -35,7 +36,7 @@ jobs:
       - name: Check out every host next to this repository
         uses: ./.github/actions/checkout-hosts
         with:
-          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+          helper-ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
@@ -61,7 +62,7 @@ jobs:
       - name: Check out every host next to this repository
         uses: ./.github/actions/checkout-hosts
         with:
-          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+          helper-ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-python@v5
@@ -95,7 +96,7 @@ jobs:
       - name: Check out every host next to this repository
         uses: ./.github/actions/checkout-hosts
         with:
-          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+          helper-ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-python@v5
@@ -124,7 +125,7 @@ jobs:
       - name: Check out every host next to this repository
         uses: ./.github/actions/checkout-hosts
         with:
-          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+          helper-ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-python@v5

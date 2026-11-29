@@ -9,7 +9,7 @@ Kotlin engines plus the catalogue that steers them) is compiled into four very d
 | `web` | `nyora-shared-datadriven` | web-tier catalogue report | `nyora-web` has no engine; it browses through the helper |
 | `desktop` | `nyora-desktop` | `vendor/helper/{data,src}` sync + `resources/helper` (jar + JRE 17) | Electron on macOS, Windows, Linux |
 | `android` | `nyora-android` | `engine/build/outputs/aar/engine-release.aar` (and the APK with `--apk`) | the Android app |
-| `ios` | `nyora-ios-engine` | JVM test suite, then `NyoraEngine.xcframework` via Gluon Substrate | the iOS app |
+| `ios` | `nyora-ios/engine` | JVM test suite, then `NyoraEngine.xcframework` via Gluon Substrate into `nyora-ios/vendor` | the iOS app |
 
 Each host already had working build glue (Gradle tasks, `package-helper.mjs`, `buildIosXcframework.sh`).
 What was missing was the thing that ties them together: every host carries the engine as a `data` git

@@ -161,7 +161,7 @@
       "dataCommit": "6813cd6a5407a2f9eccb7fd6ee7a4ac6a0b72394"
     },
     "ios": {
-      "repo": "nyora-ios-engine",
+      "repo": "nyora-ios/engine",
       "dataCommit": "6813cd6a5407a2f9eccb7fd6ee7a4ac6a0b72394"
     }
   },
