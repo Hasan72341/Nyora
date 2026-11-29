@@ -1,0 +1,165 @@
+package app.nyora.data.engine
+
+import app.nyora.core.model.Manga
+import app.nyora.core.model.MangaChapter
+import app.nyora.core.model.MangaListFilter
+import app.nyora.core.model.MangaPage
+import app.nyora.core.model.MangaTag
+import app.nyora.core.model.SortOrder
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+
+/**
+ * {{ClassName}}Engine — a bespoke, data-driven [SourceEngine] for {{domain}} (catalogue engine key
+ * `"{{key}}"`). Scaffolded by `nyora-engine new-engine`; every TODO below is one site route.
+ *
+ * Contract (same as every sibling engine): String ids, `List` collections, `uploadDate` in epoch
+ * millis, [EngineContext.http] as the only network surface (so every host's transport, cache and
+ * Cloudflare handling apply), HTML parsed with Jsoup. Per-site knobs come from
+ * [SourceDef.rawConfig], each with a default, so a sibling site on the same backend is just
+ * another repo row.
+ */
+class {{ClassName}}Engine(
+    override val source: SourceDef,
+    private val ctx: EngineContext,
+) : SourceEngine {
+    private val cfg = {{ClassName}}Config.fromRawConfig(source.rawConfig)
+
+    /** Domain honoring the user's runtime override. */
+    private val domain: String
+        get() = ctx.prefs.getString(KEY_DOMAIN)?.takeIf { it.isNotBlank() } ?: source.domain
+
+    private val baseUrl: String get() = "https://$domain"
+
+    override val availableSortOrders: Set<SortOrder> = setOf(SortOrder.POPULARITY, SortOrder.UPDATED)
+
+    override val capabilities: FilterCapabilities = FilterCapabilities(
+        multipleTags = false,
+        tagsExclusion = false,
+        search = true,
+        searchWithFilters = false,
+    )
+
+    override suspend fun getPopular(page: Int): List<Manga> =
+        parseList(fetch("$baseUrl${cfg.popularPath}?page=${page + 1}"))
+
+    override suspend fun getLatest(page: Int): List<Manga> =
+        parseList(fetch("$baseUrl${cfg.latestPath}?page=${page + 1}"))
+
+    override suspend fun search(page: Int, query: String?, filter: MangaListFilter): List<Manga> {
+        if (query.isNullOrBlank()) return getPopular(page)
+        val q = java.net.URLEncoder.encode(query, "UTF-8")
+        return parseList(fetch("$baseUrl${cfg.searchPath}?${cfg.searchParam}=$q&page=${page + 1}"))
+    }
+
+    override suspend fun getAvailableTags(): Set<MangaTag> = emptySet()
+
+    override suspend fun getDetails(manga: Manga): Manga {
+        val doc = fetch(absolute(manga.url))
+        // TODO: read description/status/tags and the chapter list from `doc`.
+        val chapters = doc.select(cfg.chapterSelector).mapIndexed { index, el ->
+            val href = el.attr("href")
+            MangaChapter(
+                id = href,
+                title = el.text().trim().ifEmpty { null },
+                number = (index + 1).toFloat(),
+                url = relative(href),
+                source = source.id,
+            )
+        }.asReversed()
+        return manga.copy(
+            description = doc.selectFirst(cfg.descriptionSelector)?.text()?.trim() ?: manga.description,
+            chapters = chapters,
+        )
+    }
+
+    override suspend fun getPageList(chapter: MangaChapter): List<MangaPage> {
+        val doc = fetch(absolute(chapter.url))
+        return doc.select(cfg.pageImageSelector).mapNotNull { img ->
+            img.imgSrc()?.let { MangaPage(url = it, source = source.id) }
+        }
+    }
+
+    override suspend fun getPageImageUrl(page: MangaPage): String = page.url
+
+    // ---- helpers -------------------------------------------------------------------------------
+
+    private suspend fun fetch(url: String): Document {
+        val response = ctx.http(HttpRequest(url = url, headers = mapOf("Referer" to "$baseUrl/")))
+        check(response.code in 200..299) { "HTTP ${response.code} for $url" }
+        return Jsoup.parse(response.body, response.url)
+    }
+
+    private fun parseList(doc: Document): List<Manga> =
+        doc.select(cfg.cardSelector).mapNotNull { card ->
+            val href = card.attr("href").trim().ifEmpty { return@mapNotNull null }
+            val title = card.attr("title").ifBlank { card.text() }.trim()
+            if (title.isEmpty()) return@mapNotNull null
+            Manga(
+                id = relative(href),
+                title = title,
+                url = relative(href),
+                publicUrl = absolute(href),
+                coverUrl = card.selectFirst("img")?.imgSrc(),
+                isNsfw = source.nsfw,
+                source = source.id,
+            )
+        }
+
+    /** Lazy-loading themes put the real image in data-src/data-lazy-src; `src` is often a placeholder. */
+    private fun Element.imgSrc(): String? {
+        for (attr in listOf("data-src", "data-lazy-src", "data-original", "src")) {
+            val value = attr(attr).trim()
+            if (value.isNotEmpty() && !value.startsWith("data:")) return absolute(value)
+        }
+        return null
+    }
+
+    private fun absolute(url: String): String = when {
+        url.startsWith("http://") || url.startsWith("https://") -> url
+        url.startsWith("//") -> "https:$url"
+        else -> "$baseUrl/${url.trimStart('/')}"
+    }
+
+    private fun relative(url: String): String = url.removePrefix(baseUrl).removePrefix("https://$domain").ifEmpty { "/" }
+
+    private companion object {
+        private const val KEY_DOMAIN = "domain"
+    }
+}
+
+/** Per-site knobs read from `config` in the repo row; every one has the stock default. */
+data class {{ClassName}}Config(
+    val popularPath: String = "/manga",
+    val latestPath: String = "/latest",
+    val searchPath: String = "/search",
+    val searchParam: String = "q",
+    val cardSelector: String = "a[href*=\"/manga/\"]",
+    val chapterSelector: String = "a[href*=\"/chapter\"]",
+    val descriptionSelector: String = ".description, .summary",
+    val pageImageSelector: String = ".reader img, #readerarea img",
+) {
+    companion object {
+        fun fromRawConfig(raw: Map<String, Any?>): {{ClassName}}Config {
+            val d = {{ClassName}}Config()
+            fun str(key: String, default: String): String = (raw[key] as? String)?.takeIf { it.isNotBlank() } ?: default
+            return {{ClassName}}Config(
+                popularPath = str("popularPath", d.popularPath),
+                latestPath = str("latestPath", d.latestPath),
+                searchPath = str("searchPath", d.searchPath),
+                searchParam = str("searchParam", d.searchParam),
+                cardSelector = str("cardSelector", d.cardSelector),
+                chapterSelector = str("chapterSelector", d.chapterSelector),
+                descriptionSelector = str("descriptionSelector", d.descriptionSelector),
+                pageImageSelector = str("pageImageSelector", d.pageImageSelector),
+            )
+        }
+    }
+}
+
+object {{ClassName}}EngineFactory {
+    const val ENGINE_KEY: String = "{{key}}"
+
+    fun create(def: SourceDef, context: EngineContext): SourceEngine = {{ClassName}}Engine(def, context)
+}

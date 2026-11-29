@@ -1,0 +1,45 @@
+name: Check out the engine hosts
+description: >
+  Clones every host the engine compiler drives, each at the branch it ships from and with its
+  nyora-data-driven submodule, into the sibling paths nyora-engine expects next to this checkout.
+  nyora-shared-datadriven and nyora-ios-engine are private Nyora-Manga repositories: reading them
+  needs a token with contents:read on them (GITHUB_TOKEN reaches only this repository).
+inputs:
+  token:
+    description: Token used for every host checkout.
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: nyora-shared-datadriven (helper, desktop vendor source)
+      uses: actions/checkout@v4
+      with:
+        repository: Nyora-Manga/nyora-shared-datadriven
+        ref: feat/desktop-parity
+        path: nyora-shared-datadriven
+        submodules: true
+        token: ${{ inputs.token }}
+    - name: nyora-android
+      uses: actions/checkout@v4
+      with:
+        repository: Hasan72341/nyora-android
+        ref: main
+        path: nyora-android
+        submodules: true
+        token: ${{ inputs.token }}
+    - name: nyora-ios-engine
+      uses: actions/checkout@v4
+      with:
+        repository: Nyora-Manga/nyora-ios-engine
+        ref: feature/wip-2026-08-08
+        path: nyora-ios-engine
+        submodules: true
+        token: ${{ inputs.token }}
+    - name: nyora-desktop
+      uses: actions/checkout@v4
+      with:
+        repository: Nyora-Manga/nyora-desktop
+        ref: main
+        path: nyora-desktop
+        token: ${{ inputs.token }}

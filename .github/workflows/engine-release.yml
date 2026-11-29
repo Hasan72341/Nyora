@@ -1,0 +1,149 @@
+name: Engine release
+
+# One engine commit, every host. Checks out each host repository next to this one (see
+# .github/actions/checkout-hosts), pins the nyora-data-driven commit in every host's data submodule,
+# runs the release gate, then each host's own build glue through nyora-engine, and uploads the
+# manifests. Two hosts are private Nyora-Manga repositories: the SUBMODULES_TOKEN secret must be a
+# token with contents:read on them (GITHUB_TOKEN only reaches this repository).
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine_ref:
+        description: "nyora-data-driven commit, branch or tag to build everywhere"
+        required: true
+        default: "origin/main"
+      native_ios:
+        description: "Also cross-compile NyoraEngine.xcframework (macOS runner, ~20 min)"
+        type: boolean
+        default: true
+  repository_dispatch:
+    types: [sources-updated]
+
+concurrency:
+  group: engine-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ENGINE_REF: ${{ github.event.inputs.engine_ref || github.event.client_payload.ref || 'origin/main' }}
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out every host next to this repository
+        uses: ./.github/actions/checkout-hosts
+        with:
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: 17 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python3 -m pip install -r nyora-shared-datadriven/data/requirements-dev.txt
+      - name: Unit tests of the compiler
+        run: cd nyora-engine && npm test
+      - name: Pin every host to the engine commit
+        run: node nyora-engine/bin/nyora-engine.mjs pin "$ENGINE_REF"
+      - name: Release gate (registry, rows, schema, catalogue, per-platform audit, JVM tests)
+        run: NYORA_JDK_DIR="$JAVA_HOME" node nyora-engine/bin/nyora-engine.mjs check --jvm
+      - run: node nyora-engine/bin/nyora-engine.mjs status --json > engine-status.json
+      - uses: actions/upload-artifact@v4
+        with: { name: engine-status, path: engine-status.json }
+
+  helper-web-android:
+    needs: gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out every host next to this repository
+        uses: ./.github/actions/checkout-hosts
+        with:
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - run: node nyora-engine/bin/nyora-engine.mjs pin "$ENGINE_REF"
+      - name: helper jar, web report, Android engine AAR
+        run: NYORA_JDK_DIR="$JAVA_HOME" node nyora-engine/bin/nyora-engine.mjs build --target helper,web,android --quiet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-helper-android
+          path: |
+            nyora-engine/build/*.json
+            nyora-shared-datadriven/build/libs/nyora-helper.jar
+            nyora-android/engine/build/outputs/aar/engine-release.aar
+
+  desktop:
+    needs: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, arch: arm64 }
+          - { runner: ubuntu-24.04, arch: x64 }
+          - { runner: windows-2025, arch: x64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out every host next to this repository
+        uses: ./.github/actions/checkout-hosts
+        with:
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: 17 }
+      - run: node nyora-engine/bin/nyora-engine.mjs pin "$ENGINE_REF"
+        shell: bash
+      - run: cd nyora-desktop && npm ci
+        shell: bash
+      - name: vendor/helper/data sync + package-helper.mjs (jar + jlink JRE)
+        run: NYORA_JDK_DIR="$JAVA_HOME" node nyora-engine/bin/nyora-engine.mjs build --target desktop --quiet
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-desktop-${{ matrix.runner }}
+          path: |
+            nyora-engine/build/desktop.json
+            nyora-desktop/resources/helper/manifest.json
+
+  ios:
+    needs: gate
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out every host next to this repository
+        uses: ./.github/actions/checkout-hosts
+        with:
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: 17 }
+      - run: node nyora-engine/bin/nyora-engine.mjs pin "$ENGINE_REF"
+      - name: Install Gluon GraalVM 22.1.0.1 (Java 17)
+        if: ${{ github.event.inputs.native_ios != 'false' }}
+        run: |
+          mkdir -p "$HOME/.gluon/graalvm" && cd "$HOME/.gluon/graalvm"
+          curl -fsSL -o gluon.tar.gz https://github.com/gluonhq/graal/releases/download/gluon-22.1.0.1-Final/graalvm-svm-java17-darwin-m1-gluon-22.1.0.1-Final.tar.gz
+          tar -xzf gluon.tar.gz && rm gluon.tar.gz
+          echo "GRAALVM_HOME=$(find "$PWD" -maxdepth 3 -type d -path '*/Contents/Home' | head -1)" >> "$GITHUB_ENV"
+      - name: Engine tests, then NyoraEngine.xcframework
+        run: NYORA_JDK_DIR="$JAVA_HOME" node nyora-engine/bin/nyora-engine.mjs build --target ios --quiet ${{ github.event.inputs.native_ios == 'false' && '--no-native' || '--native' }} --ios-out "$GITHUB_WORKSPACE/dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-ios
+          path: |
+            nyora-engine/build/ios.json
+            dist/NyoraEngine.xcframework

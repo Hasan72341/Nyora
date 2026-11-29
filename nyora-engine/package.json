@@ -1,0 +1,14 @@
+{
+  "name": "nyora-engine",
+  "version": "1.0.0",
+  "description": "Builds the Nyora source engine for every host from one pinned nyora-data-driven commit.",
+  "type": "module",
+  "private": true,
+  "bin": { "nyora-engine": "bin/nyora-engine.mjs" },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "status": "node bin/nyora-engine.mjs status",
+    "check": "node bin/nyora-engine.mjs check"
+  },
+  "engines": { "node": ">=20" }
+}

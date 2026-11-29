@@ -1,0 +1,262 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-11-29T09:47:23.160Z",
+  "engine": {
+    "repository": "Nyora-Manga/nyora-data-driven",
+    "commit": "6813cd6a5407a2f9eccb7fd6ee7a4ac6a0b72394",
+    "ref": "engine-unify-2026-11-29",
+    "catalogueHash": "1a916a180577dec6",
+    "catalogueSha256": "cc2c52f1147b5159d877c0d5af9f9c1fb2f936fd5ed894f97983dce9fc996acc",
+    "engines": [
+      "madara",
+      "mangareader",
+      "animebootstrap",
+      "asurascans",
+      "batoto",
+      "cupfox",
+      "fmreader",
+      "foolslide",
+      "fuzzydoodle",
+      "galleryadults",
+      "gattsu",
+      "heancms",
+      "heancmsalt",
+      "hotcomics",
+      "iken",
+      "keyoapp",
+      "liliana",
+      "madtheme",
+      "manga18",
+      "mangabox",
+      "mmrcms",
+      "natsu",
+      "pizzareader",
+      "scan",
+      "signedrest",
+      "sinmh",
+      "wpcomics",
+      "zeistmanga",
+      "zmanga",
+      "eightmuses",
+      "ehentai",
+      "hitomi",
+      "guya",
+      "mangadex",
+      "mangadventure",
+      "mangago",
+      "onemanga",
+      "atsumoe",
+      "afroditscans",
+      "mangataro",
+      "baozimh",
+      "demonicscans",
+      "mangaball",
+      "mangabuddy",
+      "mangafire",
+      "mangakawaii",
+      "mangapill",
+      "mangaplus",
+      "webtoons",
+      "weebcentral"
+    ],
+    "rows": {
+      "total": 1108,
+      "live": 600,
+      "repoNotBroken": 684,
+      "byEngine": {
+        "afroditscans": 1,
+        "animebootstrap": 3,
+        "asurascans": 1,
+        "atsumoe": 1,
+        "baozimh": 1,
+        "batoto": 2,
+        "demonicscans": 1,
+        "ehentai": 1,
+        "eightmuses": 1,
+        "fmreader": 4,
+        "foolslide": 7,
+        "fuzzydoodle": 2,
+        "galleryadults": 13,
+        "gattsu": 4,
+        "guya": 4,
+        "heancms": 2,
+        "mangareader": 151,
+        "hitomi": 1,
+        "hotcomics": 12,
+        "iken": 6,
+        "keyoapp": 5,
+        "liliana": 6,
+        "madara": 319,
+        "madtheme": 6,
+        "manga18": 4,
+        "mangaball": 7,
+        "mangabox": 4,
+        "mangabuddy": 1,
+        "mangadex": 1,
+        "mangadventure": 2,
+        "mangafire": 6,
+        "mangago": 1,
+        "mangakawaii": 2,
+        "mangapill": 1,
+        "mangataro": 1,
+        "mmrcms": 6,
+        "natsu": 3,
+        "onemanga": 22,
+        "pizzareader": 8,
+        "scan": 4,
+        "signedrest": 5,
+        "sinmh": 1,
+        "webtoons": 1,
+        "weebcentral": 1,
+        "wpcomics": 15,
+        "zeistmanga": 32,
+        "zmanga": 2
+      }
+    }
+  },
+  "platforms": {
+    "desktop": {
+      "visible": 600,
+      "hiddenBroken": 203,
+      "hiddenDead": 305,
+      "hiddenWallB": 0,
+      "unsupported": {}
+    },
+    "android": {
+      "visible": 600,
+      "hiddenBroken": 203,
+      "hiddenDead": 305,
+      "hiddenWallB": 0,
+      "unsupported": {}
+    },
+    "ios": {
+      "visible": 600,
+      "hiddenBroken": 203,
+      "hiddenDead": 305,
+      "hiddenWallB": 0,
+      "unsupported": {}
+    },
+    "web": {
+      "visible": 431,
+      "hiddenBroken": 203,
+      "hiddenDead": 305,
+      "hiddenWallB": 169,
+      "unsupported": {}
+    },
+    "aidoku": {
+      "visible": 431,
+      "hiddenBroken": 203,
+      "hiddenDead": 305,
+      "hiddenWallB": 169,
+      "unsupported": {}
+    }
+  },
+  "hosts": {
+    "helper": {
+      "repo": "nyora-shared-datadriven",
+      "dataCommit": "6813cd6a5407a2f9eccb7fd6ee7a4ac6a0b72394"
+    },
+    "android": {
+      "repo": "nyora-android",
+      "dataCommit": "6813cd6a5407a2f9eccb7fd6ee7a4ac6a0b72394"
+    },
+    "ios": {
+      "repo": "nyora-ios-engine",
+      "dataCommit": "6813cd6a5407a2f9eccb7fd6ee7a4ac6a0b72394"
+    }
+  },
+  "targets": {
+    "helper": {
+      "artifacts": [
+        {
+          "path": "/Users/hasanraza/Desktop/kotatsu/Nyora/nyora-shared-datadriven/build/libs/nyora-helper.jar",
+          "sha256": "89a98d71d9a3a251c2a06384d3d44bbb8b4ab222d16751e6450d2bc422a8a392",
+          "bytes": 33932594
+        }
+      ],
+      "checks": {
+        "bundledCatalogueMatches": true,
+        "engineFactoriesInJar": 50
+      }
+    },
+    "web": {
+      "artifacts": [
+        {
+          "path": "/Users/hasanraza/Desktop/kotatsu/Nyora/nyora-engine/build/web-catalogue.json"
+        }
+      ],
+      "checks": {
+        "webVisible": 431,
+        "webHiddenWallB": 169,
+        "desktopVisible": 600,
+        "complete": true
+      }
+    },
+    "desktop": {
+      "artifacts": [
+        {
+          "path": "/Users/hasanraza/Desktop/kotatsu/Nyora/nyora-desktop/resources/helper",
+          "jarSha256": "0f9483d89f469631470022de1e5ac3fb5d9b160366f6e9b4c62afbec33ee4929",
+          "catalogueSha256": "7c42db1b74f5ccc15278c856432e81e72947ca2087eb9fa51c3d9d48a04d0d26"
+        }
+      ],
+      "checks": {
+        "helperManifest": {
+          "jvmTestsPassed": true,
+          "jit": true,
+          "interpreted": true,
+          "nativeZip": true,
+          "protocol": "nyora-desktop-helper/1",
+          "revision": "2.0.7-desktop-relay.6",
+          "sourceTransport": "chromium",
+          "sqliteWrite": true,
+          "restart": true,
+          "platform": "darwin",
+          "arch": "arm64",
+          "osRelease": "27.2.0"
+        },
+        "vendorDirty": 148
+      }
+    },
+    "android": {
+      "artifacts": [
+        {
+          "path": "/Users/hasanraza/Desktop/kotatsu/Nyora/nyora-android/engine/build/outputs/aar/engine-release.aar",
+          "sha256": "16670db2325fc90005d86894a6ed5e4562f3e96b07130ab10e196fd80e71384f",
+          "bytes": 1930875
+        }
+      ],
+      "checks": {
+        "bundledCatalogueMatches": true,
+        "engineFactoriesInAar": 50
+      }
+    },
+    "ios": {
+      "artifacts": [
+        {
+          "path": "/Users/hasanraza/Desktop/kotatsu/Nyora/nyora-ios/vendor/nyora-engine/NyoraEngine.xcframework",
+          "dylibSha256": "f7bbc70a15f262ff21ae55e8b9a5f1f813cb021dd1d4dd9aa22f98c4c2237f3d",
+          "bytes": 50830488
+        }
+      ],
+      "checks": {
+        "jvmTests": {
+          "tests": 15,
+          "failures": 0
+        },
+        "gluon": "/Users/hasanraza/.gluon/graalvm/graalvm-svm-java17-darwin-m1-gluon-22.1.0.1-Final/Contents/Home",
+        "xcode": true,
+        "entryPoints": [
+          "nyora_request",
+          "nyora_register_http",
+          "nyora_free",
+          "nyora_create_isolate"
+        ]
+      }
+    }
+  },
+  "jdk": {
+    "version": "17.0.20.1",
+    "source": "nyora-desktop/.runtime (runtime-lock.json pin)"
+  }
+}
