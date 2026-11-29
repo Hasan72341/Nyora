@@ -30,7 +30,7 @@ runs:
     - name: nyora-android
       uses: actions/checkout@v4
       with:
-        repository: Hasan72341/nyora-android
+        repository: Nyora-Manga/nyora-android
         ref: main
         path: nyora-android
         submodules: true
@@ -38,7 +38,7 @@ runs:
     - name: nyora-ios (the engine glue lives in engine/, its data submodule at engine/data)
       uses: actions/checkout@v4
       with:
-        repository: Hasan72341/nyora-ios
+        repository: Nyora-Manga/nyora-ios
         ref: feature/wip-2026-08-08
         path: nyora-ios
         submodules: true
