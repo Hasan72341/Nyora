@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TRACKER_TARGETS, renderTracker } from './tracker.mjs';
 
 /**
  * One manga cloud-sync contract, generated into every client. nyora-engine/sync/nyora-sync.schema.json
@@ -16,6 +17,9 @@ export const SYNC_TARGETS = {
   android: { repo: 'nyora-android', path: 'app/src/main/kotlin/com/nyora/hasan72341/sync/NyoraSyncSchema.kt', lang: 'kotlin', pkg: 'com.nyora.hasan72341.sync' },
   ios: { repo: 'nyora-ios', path: 'iOS/Sync/NyoraSyncSchema.swift', lang: 'swift' },
 };
+
+/** Every generated file `sync gen|check` owns: the sync contract and the tracker contract. */
+export const ALL_TARGETS = { ...SYNC_TARGETS, ...TRACKER_TARGETS };
 
 export const readSchema = (file = SCHEMA_FILE) => JSON.parse(readFileSync(file, 'utf8'));
 
@@ -208,13 +212,14 @@ export function render(target, schema = readSchema()) {
 }
 
 /** Write (or with `check`, compare) every target's generated file under `root/<repo>/`. */
-export function generate(ws, { targets = Object.keys(SYNC_TARGETS), check = false, roots = {} } = {}) {
+export function generate(ws, { targets = Object.keys(ALL_TARGETS), check = false, roots = {} } = {}) {
   const schema = readSchema();
   const results = [];
   for (const target of targets) {
-    const spec = SYNC_TARGETS[target];
+    const spec = ALL_TARGETS[target];
+    if (!spec) throw new Error(`unknown sync target: ${target}`);
     const file = join(roots[target] || join(ws, spec.repo), spec.path);
-    const want = render(target, schema);
+    const want = SYNC_TARGETS[target] ? render(target, schema) : renderTracker(target);
     const have = existsSync(file) ? readFileSync(file, 'utf8') : null;
     const state = have === want ? 'current' : have === null ? 'missing' : 'stale';
     if (!check && state !== 'current') { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, want); }

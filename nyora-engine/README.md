@@ -125,3 +125,16 @@ every client: `web/core/sync-schema.js` (nyora-web), `NyoraSyncSchema.kt` (helpe
 client's sync source so that every column key and table it names exists on the server, which drops
 unknown columns silently. `--server` also compares the schema with the live server's models over ssh.
 A server change is one schema edit, one `gen`, and one commit per client.
+
+## Tracker contract
+
+`nyora-engine/sync/nyora-tracker.schema.json` is the one definition of how every client talks to
+AniList and MyAnimeList: the AniList GraphQL endpoint and OAuth URLs, one named, parameterised document
+each for `Viewer`, search, media-with-list-entry and `SaveMediaListEntry` (each selection set is the
+union of the fields any client reads), and the MAL v2 base, OAuth URLs, `/users/@me`, search (with
+its 64-character query limit), manga detail with its `fields` value, and the `PATCH` list-status
+update with `is_rereading`. Client ids and secrets stay in each client. `sync gen` writes it as
+`NyoraTrackerContract.kt` (helper and Android), `NyoraTrackerContract.swift` (iOS) and
+`electron/tracker-contract.cjs` (desktop); `sync check` fails while a copy is stale or a tracker
+source still inlines an AniList query, an AniList/MAL endpoint or a MAL fields list. Unset AniList
+variables are left out of the request rather than sent as null, so the argument stays absent.

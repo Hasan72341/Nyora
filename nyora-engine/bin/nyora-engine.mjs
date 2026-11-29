@@ -9,7 +9,8 @@ import { writeLock, writeManifest } from '../lib/manifest.mjs';
 import { syncOverlays } from '../lib/overlays.mjs';
 import { pin } from '../lib/pin.mjs';
 import { VENDORED, vendorDesktop } from '../lib/vendor.mjs';
-import { SERVER_DUMP, SYNC_TARGETS, compareServer, generate, lintClient, readSchema } from '../lib/sync.mjs';
+import { ALL_TARGETS, SERVER_DUMP, SYNC_TARGETS, compareServer, generate, lintClient, readSchema } from '../lib/sync.mjs';
+import { lintTrackerClient } from '../lib/tracker.mjs';
 import { HOSTS, TARGETS, dataDir, findWorkspace, gitState, hostDir, run } from '../lib/workspace.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -36,9 +37,10 @@ Usage: nyora-engine <command> [options]
                               Re-vendor nyora-desktop/vendor/{web,helper/src,helper/data} from pushed
                               commits (web defaults to the recorded commit, else origin/main) and
                               record commit + tree hash in vendor/provenance.json.
-  sync gen|check [--targets web,helper,android,ios] [--server]
-                              Generate the manga sync contract (nyora-engine/sync/nyora-sync.schema.json)
-                              into every client, or fail while a copy is stale; --server also compares
+  sync gen|check [--targets web,helper,android,ios,helper-tracker,android-tracker,ios-tracker,desktop-tracker] [--server]
+                              Generate the manga sync contract (sync/nyora-sync.schema.json) and the
+                              AniList/MAL tracker contract (sync/nyora-tracker.schema.json) into every
+                              client, or fail while a copy is stale; --server also compares
                               the schema with the live sync server's models over ssh.
   new-engine <key> --class <Name> --domain <host> [--name <Site>] [--lang en] [--nsfw] [--data <dir>]
                               Scaffold engine file + registry line + repo row + schema entry.
@@ -208,20 +210,21 @@ async function cmdVendorDesktop(ws, opts) {
 async function cmdSync(ws, opts) {
   const mode = opts._[0];
   if (mode !== 'gen' && mode !== 'check') throw new UsageError('usage: nyora-engine sync gen|check [--targets a,b] [--server]');
-  const targets = opts.targets ? String(opts.targets).split(',') : Object.keys(SYNC_TARGETS);
-  for (const t of targets) if (!SYNC_TARGETS[t]) throw new UsageError(`unknown sync target "${t}" (${Object.keys(SYNC_TARGETS).join(', ')})`);
+  const targets = opts.targets ? String(opts.targets).split(',') : Object.keys(ALL_TARGETS);
+  for (const t of targets) if (!ALL_TARGETS[t]) throw new UsageError(`unknown sync target "${t}" (${Object.keys(ALL_TARGETS).join(', ')})`);
   const failed = [];
   for (const r of generate(ws, { targets, check: mode === 'check' })) {
-    const where = `${SYNC_TARGETS[r.target].repo}/${SYNC_TARGETS[r.target].path}`;
+    const where = `${ALL_TARGETS[r.target].repo}/${ALL_TARGETS[r.target].path}`;
     if (r.state === 'current') log.ok(`${r.target}: ${where} current`);
     else if (r.written) log.ok(`${r.target}: ${where} ${r.state === 'missing' ? 'created' : 'regenerated'}`);
     else { failed.push(`${where} ${r.state}`); log.fail(`${r.target}: ${where} ${r.state}; run \`nyora-engine sync gen\``); }
   }
   if (mode === 'check') {
     for (const target of targets) {
-      const problems = lintClient(target, ws);
+      const tracker = !SYNC_TARGETS[target];
+      const problems = tracker ? lintTrackerClient(target, ws) : lintClient(target, ws);
       for (const p of problems) log.fail(`${target}: ${p}`);
-      if (!problems.length) log.ok(`${target}: sync source uses only contract columns and tables`);
+      if (!problems.length) log.ok(tracker ? `${target}: tracker sources take every query and endpoint from the contract` : `${target}: sync source uses only contract columns and tables`);
       failed.push(...problems);
     }
   }

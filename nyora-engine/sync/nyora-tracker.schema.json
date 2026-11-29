@@ -1,0 +1,123 @@
+{
+  "$comment": "The AniList and MyAnimeList wire contract every Nyora tracker client uses. `nyora-engine sync gen` writes it into each client; `check` fails while a copy is stale or a client inlines its own query or endpoint. Client ids and secrets never belong here. Each AniList selection set is the union of the fields any client reads. Variables a caller leaves unset must be omitted (not sent as null) so AniList treats the argument as absent.",
+  "version": 1,
+  "anilist": {
+    "graphql": "https://graphql.anilist.co",
+    "oauth": {
+      "authorize": "https://anilist.co/api/v2/oauth/authorize",
+      "token": "https://anilist.co/api/v2/oauth/token"
+    },
+    "siteManga": "https://anilist.co/manga/",
+    "operations": {
+      "viewer": {
+        "name": "NyoraViewer",
+        "root": "Viewer",
+        "variables": {},
+        "document": [
+          "query NyoraViewer {",
+          "  Viewer {",
+          "    id",
+          "    name",
+          "    avatar { medium }",
+          "    mediaListOptions { scoreFormat }",
+          "  }",
+          "}"
+        ]
+      },
+      "search": {
+        "name": "NyoraSearch",
+        "root": "Page",
+        "variables": { "search": "String", "page": "Int", "perPage": "Int", "sort": "[MediaSort]", "isAdult": "Boolean" },
+        "document": [
+          "query NyoraSearch($search: String, $page: Int, $perPage: Int, $sort: [MediaSort], $isAdult: Boolean) {",
+          "  Page(page: $page, perPage: $perPage) {",
+          "    media(search: $search, type: MANGA, sort: $sort, isAdult: $isAdult) {",
+          "      id",
+          "      title { userPreferred native }",
+          "      description",
+          "      status",
+          "      format",
+          "      coverImage { medium }",
+          "      siteUrl",
+          "      mediaListEntry { id }",
+          "    }",
+          "  }",
+          "}"
+        ]
+      },
+      "media": {
+        "name": "NyoraMedia",
+        "root": "Media",
+        "variables": { "id": "Int" },
+        "document": [
+          "query NyoraMedia($id: Int) {",
+          "  Media(id: $id, type: MANGA) {",
+          "    id",
+          "    title { userPreferred native }",
+          "    description",
+          "    status",
+          "    format",
+          "    chapters",
+          "    volumes",
+          "    coverImage { medium large }",
+          "    siteUrl",
+          "    mediaListEntry {",
+          "      id",
+          "      mediaId",
+          "      status",
+          "      score(format: POINT_100)",
+          "      userScore: score",
+          "      progress",
+          "      progressVolumes",
+          "      notes",
+          "      startedAt { year month day }",
+          "      completedAt { year month day }",
+          "    }",
+          "  }",
+          "}"
+        ]
+      },
+      "saveEntry": {
+        "name": "NyoraSaveEntry",
+        "root": "SaveMediaListEntry",
+        "variables": { "id": "Int", "mediaId": "Int", "status": "MediaListStatus", "progress": "Int", "progressVolumes": "Int", "scoreRaw": "Int", "notes": "String", "startedAt": "FuzzyDateInput", "completedAt": "FuzzyDateInput" },
+        "document": [
+          "mutation NyoraSaveEntry($id: Int, $mediaId: Int, $status: MediaListStatus, $progress: Int, $progressVolumes: Int, $scoreRaw: Int, $notes: String, $startedAt: FuzzyDateInput, $completedAt: FuzzyDateInput) {",
+          "  SaveMediaListEntry(id: $id, mediaId: $mediaId, status: $status, progress: $progress, progressVolumes: $progressVolumes, scoreRaw: $scoreRaw, notes: $notes, startedAt: $startedAt, completedAt: $completedAt) {",
+          "    id",
+          "    mediaId",
+          "    status",
+          "    score(format: POINT_100)",
+          "    userScore: score",
+          "    progress",
+          "    progressVolumes",
+          "    notes",
+          "    startedAt { year month day }",
+          "    completedAt { year month day }",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  },
+  "mal": {
+    "api": "https://api.myanimelist.net/v2",
+    "web": "https://myanimelist.net",
+    "oauth": {
+      "authorize": "https://myanimelist.net/v1/oauth2/authorize",
+      "token": "https://myanimelist.net/v1/oauth2/token"
+    },
+    "endpoints": {
+      "me": { "method": "GET", "path": "/users/@me" },
+      "search": { "method": "GET", "path": "/manga", "params": ["q", "offset", "limit", "nsfw", "fields"], "queryMaxLength": 64 },
+      "manga": { "method": "GET", "path": "/manga/{id}", "fields": "id,title,main_picture,synopsis,status,media_type,start_date,num_volumes,num_chapters,my_list_status" },
+      "updateListStatus": {
+        "method": "PATCH",
+        "path": "/manga/{id}/my_list_status",
+        "contentType": "application/x-www-form-urlencoded",
+        "form": ["status", "is_rereading", "score", "num_volumes_read", "num_chapters_read", "start_date", "finish_date", "comments"]
+      }
+    },
+    "isRereading": "is_rereading"
+  }
+}

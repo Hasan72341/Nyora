@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { mkdirSync } from 'node:fs';
-import { SYNC_TARGETS, compareServer, generate, lintClient, readSchema, render } from '../lib/sync.mjs';
+import { ALL_TARGETS, SYNC_TARGETS, compareServer, generate, lintClient, readSchema, render } from '../lib/sync.mjs';
 
 const schema = readSchema();
 
@@ -35,7 +35,8 @@ test('every target renders deterministically and check reports stale copies with
   for (const target of Object.keys(SYNC_TARGETS)) assert.equal(render(target), render(target));
   const ws = mkdtempSync(join(tmpdir(), 'nyora-sync-ws-'));
   t.after(() => rmSync(ws, { recursive: true, force: true }));
-  assert.deepEqual(generate(ws, { check: true }).map((r) => r.state), ['missing', 'missing', 'missing', 'missing']);
+  assert.deepEqual(generate(ws, { check: true }).map((r) => r.state), Object.keys(ALL_TARGETS).map(() => 'missing'));
+  assert.equal(Object.keys(ALL_TARGETS).length, 8, 'four sync copies and four tracker copies');
   assert.ok(generate(ws).every((r) => r.written));
   assert.ok(generate(ws, { check: true }).every((r) => r.state === 'current'));
   writeFileSync(generate(ws, { check: true, targets: ['web'] })[0].file, '// hand edit\n');
