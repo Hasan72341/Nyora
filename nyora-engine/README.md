@@ -48,10 +48,14 @@ two Kotlin copies had drifted (last regenerated 2026-07-22, 251 dead ids against
 so the helper hid 23 sources every other host showed. `pin` regenerates them after the checkout and
 `check` fails while they lag.
 
-The desktop target also replaces `nyora-desktop/vendor/helper/src` with the shared checkout's
-`src` (the vendored copy had drifted: an older `SourcePatches.kt` overlay, older tests, and a
-Windows-safe `ResponseCache` move that existed only in the vendored copy and is now in the shared
-tree). The vendored Gradle wrapper and build scripts stay the desktop's own.
+`nyora-engine vendor-desktop` produces the desktop's three vendored copies from pushed commits
+with `git archive`, never from a working tree: `vendor/web` from `nyora-web` (its `desktop`
+branch by default), `vendor/helper/src` from `nyora-shared-datadriven` and `vendor/helper/data`
+from the engine. It writes each commit and the copy's git tree hash to `vendor/provenance.json`,
+and the desktop's `tests/helper-vendor-provenance.test.mjs` fails if a vendored file is edited by
+hand. `--desktop <dir>` targets another checkout, such as a clean worktree. The desktop build target
+re-vendors `src` and `data` the same way before packaging the helper. The vendored Gradle wrapper
+and build scripts stay the desktop's own.
 
 ## Platforms and Cloudflare
 

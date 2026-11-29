@@ -8,6 +8,7 @@ import { CheckFailed, log, UsageError } from '../lib/log.mjs';
 import { writeLock, writeManifest } from '../lib/manifest.mjs';
 import { syncOverlays } from '../lib/overlays.mjs';
 import { pin } from '../lib/pin.mjs';
+import { VENDORED, vendorDesktop } from '../lib/vendor.mjs';
 import { HOSTS, TARGETS, dataDir, findWorkspace, gitState, hostDir, run } from '../lib/workspace.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,6 +31,10 @@ Usage: nyora-engine <command> [options]
                               Run each host's own build glue: helper, web, desktop, android, ios.
   release --ref <ref> [--targets <t,...|all>] [--stash] [--native] [--apk] [--jdk <home>]
                               pin -> check --jvm -> build, then write engine-lock.json.
+  vendor-desktop [--web <ref>] [--helper <ref>] [--data <ref>] [--only web,helper,data] [--desktop <dir>]
+                              Re-vendor nyora-desktop/vendor/{web,helper/src,helper/data} from pushed
+                              commits (web defaults to the recorded commit, else origin/desktop) and
+                              record commit + tree hash in vendor/provenance.json.
   new-engine <key> --class <Name> --domain <host> [--name <Site>] [--lang en] [--nsfw] [--data <dir>]
                               Scaffold engine file + registry line + repo row + schema entry.
 
@@ -184,6 +189,17 @@ async function cmdRelease(ws, opts) {
   return 0;
 }
 
+async function cmdVendorDesktop(ws, opts) {
+  const only = opts.only ? String(opts.only).split(',') : undefined;
+  for (const k of only || []) if (!VENDORED[k]) throw new UsageError(`unknown vendored source "${k}" (${Object.keys(VENDORED).join(', ')})`);
+  const refs = Object.fromEntries(Object.keys(VENDORED).filter((k) => typeof opts[k] === 'string').map((k) => [k, opts[k]]));
+  const desktop = opts.desktop ? resolve(String(opts.desktop)) : undefined;
+  const { provenanceFile, provenance } = await vendorDesktop(ws, { refs, only, log, ...(desktop ? { desktop } : {}) });
+  for (const [k, v] of Object.entries(provenance)) if (v?.commit) log.info(`${k}: ${v.repository}@${v.commit.slice(0, 7)} tree ${v.tree.slice(0, 12)}`);
+  log.ok(`${provenanceFile} written; commit it together with nyora-desktop/vendor`);
+  return 0;
+}
+
 function cmdNewEngine(ws, opts) {
   const key = String(opts._[0] || '').toLowerCase();
   const className = opts.class;
@@ -242,6 +258,7 @@ async function main(argv) {
     case 'pin': await cmdPin(ws, opts); return 0;
     case 'build': await cmdBuild(ws, opts); return 0;
     case 'release': return cmdRelease(ws, opts);
+    case 'vendor-desktop': return cmdVendorDesktop(ws, opts);
     case 'new-engine': return cmdNewEngine(ws, opts);
     default: throw new UsageError(`unknown command "${command}"\n${HELP}`);
   }

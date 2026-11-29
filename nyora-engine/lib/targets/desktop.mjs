@@ -1,56 +1,21 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { dataDir, gitState, hostDir, run } from '../workspace.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gitState, run } from '../workspace.mjs';
+import { vendorDesktop } from '../vendor.mjs';
 
 /**
- * nyora-desktop bundles the helper from `vendor/helper`, a vendored snapshot of
- * nyora-shared-datadriven. Two parts of that snapshot are replaced here, the rest (Gradle wrapper,
- * build scripts, settings) stays the desktop's own pinned copy:
- *
- *  - `data/`: a `git archive` of the pinned engine commit (tracked files only, never a working copy);
- *  - `src/`: the shared checkout's helper sources and tests as they stand, because the vendored
- *    copy otherwise drifts (its SourcePatches.kt overlay and its tests lagged the shared tree, so
- *    the desktop's own jvmTest run disagreed with the helper's).
- *
- * Then the desktop's own package-helper.mjs runs the vendored helper's jvmTest + helperJar and
- * jlinks the JRE.
+ * nyora-desktop bundles the helper from `vendor/helper`. Its `data/` (the pinned engine commit) and
+ * `src/` (the helper's committed HEAD) are re-vendored by lib/vendor.mjs with `git archive` and
+ * recorded in vendor/provenance.json; the rest (Gradle wrapper, build scripts, settings) is the
+ * desktop's own. Then the desktop's package-helper.mjs runs the vendored helper's jvmTest +
+ * helperJar and jlinks the JRE.
  */
 export async function build(ctx, { packageApp = false } = {}) {
   const desktop = join(ctx.workspace, 'nyora-desktop');
-  const host = hostDir(ctx.workspace, 'helper');
-  const data = dataDir(ctx.workspace, 'helper');
-  const vendor = join(desktop, 'vendor', 'helper');
-  const vendorData = join(vendor, 'data');
   const commit = ctx.engine.git.commit;
 
-  ctx.log.step(`desktop: vendor/helper/data <- nyora-data-driven ${commit.slice(0, 7)}`);
-  const vendorRoot = join(desktop, 'vendor');
-  const archive = join(vendorRoot, '.data-archive.tar');
-  await run('git', ['archive', '--format=tar', '-o', archive, commit], { cwd: data });
-  rmSync(vendorData, { recursive: true, force: true });
-  mkdirSync(vendorData, { recursive: true });
-  // Paths relative to vendor/: Windows bsdtar reads a drive letter (`D:\...`) as a remote host.
-  await run('tar', ['-xf', '.data-archive.tar', '-C', relative(vendorRoot, vendorData)], { cwd: vendorRoot });
-  rmSync(archive, { force: true });
-  const provenanceFile = join(desktop, 'vendor', 'provenance.json');
-  const provenance = JSON.parse(readFileSync(provenanceFile, 'utf8'));
-  provenance.data = { ...(provenance.data || {}), repository: 'Nyora-Manga/nyora-data-driven', baseCommit: commit, includesLocalDesktopChanges: false };
-  ctx.log.ok('vendor/helper/data replaced');
-
-  const sharedState = await gitState(host);
-  ctx.log.step(`desktop: vendor/helper/src <- nyora-shared-datadriven/src (${sharedState.short}${sharedState.dirty ? `, ${sharedState.dirty} uncommitted change(s)` : ''})`);
-  rmSync(join(vendor, 'src'), { recursive: true, force: true });
-  cpSync(join(host, 'src'), join(vendor, 'src'), { recursive: true, filter: (src) => !/(^|\/)(build|\.gradle|\.kotlin|\.DS_Store)$/.test(src) });
-  provenance.helper = {
-    ...(provenance.helper || {}),
-    repository: 'Nyora-Manga/nyora-shared-datadriven',
-    baseCommit: sharedState.commit,
-    includesLocalDesktopChanges: false,
-    includesUncommittedSharedChanges: sharedState.dirty > 0,
-    syncedAt: new Date().toISOString(),
-  };
-  writeFileSync(provenanceFile, JSON.stringify(provenance, null, 2) + '\n');
-  ctx.log.ok('vendor/helper/src replaced and provenance.json updated');
+  // data <- the pinned engine commit; src <- the helper's committed HEAD (never its working tree).
+  await vendorDesktop(ctx.workspace, { refs: { data: commit, helper: 'HEAD' }, only: ['helper', 'data'], log: ctx.log });
 
   ctx.log.step('desktop: npm run build:helper (package-helper.mjs: gradle helperJar + jlink JRE 17)');
   const pin = pinnedDesktopRuntime(desktop);
