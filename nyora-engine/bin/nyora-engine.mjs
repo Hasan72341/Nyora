@@ -9,6 +9,7 @@ import { writeLock, writeManifest } from '../lib/manifest.mjs';
 import { syncOverlays } from '../lib/overlays.mjs';
 import { pin } from '../lib/pin.mjs';
 import { VENDORED, vendorDesktop } from '../lib/vendor.mjs';
+import { SERVER_DUMP, SYNC_TARGETS, compareServer, generate, lintClient, readSchema } from '../lib/sync.mjs';
 import { HOSTS, TARGETS, dataDir, findWorkspace, gitState, hostDir, run } from '../lib/workspace.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +36,10 @@ Usage: nyora-engine <command> [options]
                               Re-vendor nyora-desktop/vendor/{web,helper/src,helper/data} from pushed
                               commits (web defaults to the recorded commit, else origin/desktop) and
                               record commit + tree hash in vendor/provenance.json.
+  sync gen|check [--targets web,helper,android,ios] [--server]
+                              Generate the manga sync contract (nyora-engine/sync/nyora-sync.schema.json)
+                              into every client, or fail while a copy is stale; --server also compares
+                              the schema with the live sync server's models over ssh.
   new-engine <key> --class <Name> --domain <host> [--name <Site>] [--lang en] [--nsfw] [--data <dir>]
                               Scaffold engine file + registry line + repo row + schema entry.
 
@@ -200,6 +205,38 @@ async function cmdVendorDesktop(ws, opts) {
   return 0;
 }
 
+async function cmdSync(ws, opts) {
+  const mode = opts._[0];
+  if (mode !== 'gen' && mode !== 'check') throw new UsageError('usage: nyora-engine sync gen|check [--targets a,b] [--server]');
+  const targets = opts.targets ? String(opts.targets).split(',') : Object.keys(SYNC_TARGETS);
+  for (const t of targets) if (!SYNC_TARGETS[t]) throw new UsageError(`unknown sync target "${t}" (${Object.keys(SYNC_TARGETS).join(', ')})`);
+  const failed = [];
+  for (const r of generate(ws, { targets, check: mode === 'check' })) {
+    const where = `${SYNC_TARGETS[r.target].repo}/${SYNC_TARGETS[r.target].path}`;
+    if (r.state === 'current') log.ok(`${r.target}: ${where} current`);
+    else if (r.written) log.ok(`${r.target}: ${where} ${r.state === 'missing' ? 'created' : 'regenerated'}`);
+    else { failed.push(`${where} ${r.state}`); log.fail(`${r.target}: ${where} ${r.state}; run \`nyora-engine sync gen\``); }
+  }
+  if (mode === 'check') {
+    for (const target of targets) {
+      const problems = lintClient(target, ws);
+      for (const p of problems) log.fail(`${target}: ${p}`);
+      if (!problems.length) log.ok(`${target}: sync source uses only contract columns and tables`);
+      failed.push(...problems);
+    }
+  }
+  if (opts.server) {
+    const host = typeof opts.server === 'string' ? opts.server : 'nyora';
+    const dump = await run('ssh', [host, 'cd /home/ubuntu/nyora-sync-server && .venv/bin/python -'], { input: SERVER_DUMP });
+    const problems = compareServer(readSchema(), JSON.parse(dump.stdout));
+    for (const p of problems) log.fail(`server: ${p}`);
+    if (!problems.length) log.ok(`server (${host}): every table, column and key matches the schema`);
+    failed.push(...problems);
+  }
+  if (failed.length) throw new CheckFailed(failed);
+  return 0;
+}
+
 function cmdNewEngine(ws, opts) {
   const key = String(opts._[0] || '').toLowerCase();
   const className = opts.class;
@@ -258,6 +295,7 @@ async function main(argv) {
     case 'pin': await cmdPin(ws, opts); return 0;
     case 'build': await cmdBuild(ws, opts); return 0;
     case 'release': return cmdRelease(ws, opts);
+    case 'sync': return cmdSync(ws, opts);
     case 'vendor-desktop': return cmdVendorDesktop(ws, opts);
     case 'new-engine': return cmdNewEngine(ws, opts);
     default: throw new UsageError(`unknown command "${command}"\n${HELP}`);

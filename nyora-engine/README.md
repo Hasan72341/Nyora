@@ -114,3 +114,14 @@ framework in one run. A new engine that lacks any of its three parts fails `chec
 
 The CI counterpart is `.github/workflows/engine-release.yml` at the workspace root: `check --jvm` on
 Linux, helper/web/android on Linux, desktop on each OS, the iOS framework on macOS.
+
+## Sync contract
+
+`nyora-engine/sync/nyora-sync.schema.json` is the one definition of the manga cloud-sync wire format:
+every table, column, key and tombstone the sync server (`nyora-sync-server` on the nyora VM) stores,
+the last-write-wins rule, and the AniList/MAL status mapping. `nyora-engine sync gen` writes it into
+every client: `web/core/sync-schema.js` (nyora-web), `NyoraSyncSchema.kt` (helper and Android) and
+`NyoraSyncSchema.swift` (iOS). `nyora-engine sync check` fails while a copy is stale, and lints each
+client's sync source so that every column key and table it names exists on the server, which drops
+unknown columns silently. `--server` also compares the schema with the live server's models over ssh.
+A server change is one schema edit, one `gen`, and one commit per client.

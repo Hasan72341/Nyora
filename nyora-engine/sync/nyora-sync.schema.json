@@ -1,0 +1,642 @@
+{
+  "$comment": "Canonical Nyora manga cloud-sync contract. Mirrors nyora-sync-server app/models.py on the nyora VM; `nyora-engine sync check --server` compares the two. Edit here, run `nyora-engine sync gen`, commit every generated copy.",
+  "schema": 1,
+  "endpoint": {
+    "path": "/functions/v1/nyora-sync",
+    "actions": {
+      "select": {
+        "request": [
+          "table",
+          "since"
+        ],
+        "response": "data"
+      },
+      "upsert": {
+        "request": [
+          "table",
+          "rows"
+        ],
+        "response": "count"
+      }
+    }
+  },
+  "merge": {
+    "rule": "last-write-wins",
+    "clock": "updated_at",
+    "format": "ISO-8601 UTC with Z, compared lexicographically",
+    "tombstone": "deleted_at",
+    "pullFilter": "updated_at > since"
+  },
+  "pushOrder": "tables are pushed in the order listed so nyora_manga parents precede rows that reference them",
+  "tables": [
+    {
+      "name": "nyora_manga",
+      "columns": [
+        {
+          "name": "id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "alt_titles",
+          "type": "string",
+          "default": "[]",
+          "json": true
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "public_url",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "rating",
+          "type": "float",
+          "default": -1.0
+        },
+        {
+          "name": "is_nsfw",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "content_rating",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "cover_url",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "large_cover_url",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "authors",
+          "type": "string",
+          "default": "[]",
+          "json": true
+        },
+        {
+          "name": "source_ref",
+          "type": "string",
+          "default": "{}",
+          "json": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "tags",
+          "type": "string",
+          "default": "[]",
+          "json": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        }
+      ],
+      "tombstone": false
+    },
+    {
+      "name": "nyora_favourite",
+      "columns": [
+        {
+          "name": "manga_id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "added_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "sort_key",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        }
+      ],
+      "tombstone": true
+    },
+    {
+      "name": "nyora_history",
+      "columns": [
+        {
+          "name": "manga_id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "source_id",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "chapter_id",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "chapter_title",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "page",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "scroll",
+          "type": "float",
+          "default": 0.0
+        },
+        {
+          "name": "percent",
+          "type": "float",
+          "default": 0.0
+        },
+        {
+          "name": "chapters_count",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "tombstone": true
+    },
+    {
+      "name": "nyora_bookmark",
+      "columns": [
+        {
+          "name": "id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "manga_id",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "chapter_id",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "chapter_title",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "page",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "scroll",
+          "type": "float",
+          "default": 0.0
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "image_url",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "percent",
+          "type": "float",
+          "default": 0.0
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "tombstone": true
+    },
+    {
+      "name": "nyora_category",
+      "columns": [
+        {
+          "name": "id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "sort_key",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "tombstone": true
+    },
+    {
+      "name": "nyora_manga_category",
+      "columns": [
+        {
+          "name": "manga_id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "category_id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "tombstone": true
+    },
+    {
+      "name": "nyora_update",
+      "columns": [
+        {
+          "name": "manga_id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "source_id",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "last_chapter_count",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "new_chapters_count",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "latest_chapter_title",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "last_synced_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        }
+      ],
+      "tombstone": false
+    },
+    {
+      "name": "nyora_source_prefs",
+      "columns": [
+        {
+          "name": "source_id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "is_pinned",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "is_enabled",
+          "type": "bool",
+          "default": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        }
+      ],
+      "tombstone": false
+    },
+    {
+      "name": "nyora_manga_prefs",
+      "columns": [
+        {
+          "name": "manga_id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "reader_mode",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "brightness",
+          "type": "float",
+          "default": 0.0
+        },
+        {
+          "name": "contrast",
+          "type": "float",
+          "default": 1.0
+        },
+        {
+          "name": "saturation",
+          "type": "float",
+          "default": 1.0
+        },
+        {
+          "name": "hue",
+          "type": "float",
+          "default": 0.0
+        },
+        {
+          "name": "palette",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        }
+      ],
+      "tombstone": false
+    },
+    {
+      "name": "nyora_tracking",
+      "columns": [
+        {
+          "name": "manga_id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "tracker_id",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "remote_id",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "source_id",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "score",
+          "type": "float",
+          "default": 0.0
+        },
+        {
+          "name": "last_read_chapter",
+          "type": "float",
+          "default": 0.0
+        },
+        {
+          "name": "last_read_volume",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "total_chapters",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "total_volumes",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "chapter_offset",
+          "type": "int",
+          "default": 0
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "comment",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "tombstone": true
+    },
+    {
+      "name": "nyora_extension_repos",
+      "columns": [
+        {
+          "name": "type",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "base_url",
+          "type": "string",
+          "key": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "short_name",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "website",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "signing_key_fingerprint",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp",
+          "default": ""
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp",
+          "nullable": true
+        }
+      ],
+      "tombstone": true
+    }
+  ],
+  "tracking": {
+    "trackers": {
+      "anilist": {
+        "name": "AniList"
+      },
+      "mal": {
+        "name": "MyAnimeList"
+      }
+    },
+    "status": [
+      {
+        "app": "PLANNED",
+        "sync": "planning",
+        "anilist": "PLANNING",
+        "mal": "plan_to_read"
+      },
+      {
+        "app": "READING",
+        "sync": "reading",
+        "anilist": "CURRENT",
+        "mal": "reading"
+      },
+      {
+        "app": "RE_READING",
+        "sync": "rereading",
+        "anilist": "REPEATING",
+        "mal": "reading",
+        "malRereading": true
+      },
+      {
+        "app": "COMPLETED",
+        "sync": "completed",
+        "anilist": "COMPLETED",
+        "mal": "completed"
+      },
+      {
+        "app": "ON_HOLD",
+        "sync": "paused",
+        "anilist": "PAUSED",
+        "mal": "on_hold"
+      },
+      {
+        "app": "DROPPED",
+        "sync": "dropped",
+        "anilist": "DROPPED",
+        "mal": "dropped"
+      }
+    ]
+  }
+}
