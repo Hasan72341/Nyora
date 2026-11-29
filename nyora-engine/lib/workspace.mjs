@@ -49,9 +49,14 @@ export async function run(file, args, { cwd, env, capture = true, allowFailure =
   return new Promise((done, reject) => {
     const merged = { ...process.env, ...env };
     for (const key of Object.keys(merged)) if (merged[key] === undefined) delete merged[key]; // `{ X: undefined }` unsets X
+    // On Windows npm/npx are .cmd shims, which Node only spawns through a shell.
+    if (process.platform === 'win32' && /^(npm|npx)$/.test(file)) file += '.cmd';
+    const viaShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(file);
+    if (viaShell) args = args.map((a) => (/[\s"]/.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a));
     const child = spawn(file, args, {
       cwd,
       env: merged,
+      shell: viaShell,
       stdio: [input === undefined ? 'ignore' : 'pipe', capture ? 'pipe' : 'inherit', capture ? 'pipe' : 'inherit'],
     });
     let out = '';
