@@ -16,7 +16,7 @@ export const VENDORED = {
     checkout: (ws) => join(ws, 'nyora-web'),
     target: 'vendor/web',
     paths: ['web', 'LICENSE'],
-    defaultRef: 'origin/desktop',
+    defaultRef: 'origin/main',
   },
   helper: {
     repository: 'Nyora-Manga/nyora-shared-datadriven',

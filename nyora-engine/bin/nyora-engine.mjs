@@ -34,7 +34,7 @@ Usage: nyora-engine <command> [options]
                               pin -> check --jvm -> build, then write engine-lock.json.
   vendor-desktop [--web <ref>] [--helper <ref>] [--data <ref>] [--only web,helper,data] [--desktop <dir>]
                               Re-vendor nyora-desktop/vendor/{web,helper/src,helper/data} from pushed
-                              commits (web defaults to the recorded commit, else origin/desktop) and
+                              commits (web defaults to the recorded commit, else origin/main) and
                               record commit + tree hash in vendor/provenance.json.
   sync gen|check [--targets web,helper,android,ios] [--server]
                               Generate the manga sync contract (nyora-engine/sync/nyora-sync.schema.json)

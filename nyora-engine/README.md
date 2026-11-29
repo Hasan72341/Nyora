@@ -49,7 +49,7 @@ so the helper hid 23 sources every other host showed. `pin` regenerates them aft
 `check` fails while they lag.
 
 `nyora-engine vendor-desktop` produces the desktop's three vendored copies from pushed commits
-with `git archive`, never from a working tree: `vendor/web` from `nyora-web` (its `desktop`
+with `git archive`, never from a working tree: `vendor/web` from `nyora-web` (its `main`
 branch by default), `vendor/helper/src` from `nyora-shared-datadriven` and `vendor/helper/data`
 from the engine. It writes each commit and the copy's git tree hash to `vendor/provenance.json`,
 and the desktop's `tests/helper-vendor-provenance.test.mjs` fails if a vendored file is edited by
