@@ -47,9 +47,11 @@ export const dataDir = (workspace, host) => join(workspace, HOSTS[host].repo, HO
 
 export async function run(file, args, { cwd, env, capture = true, allowFailure = false, input } = {}) {
   return new Promise((done, reject) => {
+    const merged = { ...process.env, ...env };
+    for (const key of Object.keys(merged)) if (merged[key] === undefined) delete merged[key]; // `{ X: undefined }` unsets X
     const child = spawn(file, args, {
       cwd,
-      env: { ...process.env, ...env },
+      env: merged,
       stdio: [input === undefined ? 'ignore' : 'pipe', capture ? 'pipe' : 'inherit', capture ? 'pipe' : 'inherit'],
     });
     let out = '';
