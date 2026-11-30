@@ -13,7 +13,7 @@ export const SCHEMA_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', '
 
 export const SYNC_TARGETS = {
   web: { repo: 'nyora-web', path: 'web/core/sync-schema.js', lang: 'js' },
-  helper: { repo: 'nyora-shared-datadriven', path: 'src/jvmMain/kotlin/com/nyora/hasan72341/shared/sync/NyoraSyncSchema.kt', lang: 'kotlin', pkg: 'com.nyora.hasan72341.shared.sync' },
+  helper: { repo: 'nyora-shared-datadriven', path: 'src/commonMain/kotlin/com/nyora/hasan72341/shared/sync/NyoraSyncSchema.kt', lang: 'kotlin', pkg: 'com.nyora.hasan72341.shared.sync' },
   android: { repo: 'nyora-android', path: 'app/src/main/kotlin/com/nyora/hasan72341/sync/NyoraSyncSchema.kt', lang: 'kotlin', pkg: 'com.nyora.hasan72341.sync' },
   ios: { repo: 'nyora-ios', path: 'iOS/Sync/NyoraSyncSchema.swift', lang: 'swift' },
 };
