@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * The hosts that compile the engine sources. Each carries the data repo as a git submodule at
- * `data`; the compiler pins all of them to one commit and runs each host's own build glue.
+ * `data`; the compiler pins all of them to one commit and runs each host's own build glue. The iOS
+ * framework is a Kotlin/Native target of the helper checkout, so iOS has no host of its own.
  */
 export const HOSTS = {
   helper: {
@@ -14,8 +15,13 @@ export const HOSTS = {
     role: 'cloud helper (api.nyora.xyz, serves nyora-web) and the desktop helper jar',
   },
   android: { repo: 'nyora-android', data: 'data', role: ':engine module compiled into the APK' },
-  ios: { repo: 'nyora-ios/engine', data: 'data', role: 'NyoraEngine.xcframework (GraalVM native image)' },
 };
+
+/** Host ids the build targets name: iOS compiles in the helper checkout (its Kotlin/Native targets). */
+const TARGET_HOSTS = { ...HOSTS, ios: HOSTS.helper };
+
+/** Checkouts a workspace must hold besides the hosts (the iOS app receives the framework). */
+const CLIENTS = ['nyora-ios'];
 
 /** Every buildable target and the host checkout it compiles from. */
 export const TARGETS = {
@@ -23,7 +29,7 @@ export const TARGETS = {
   web: { host: 'helper', summary: 'web tier of the helper: Wall-B hidden, deploy via deploy-helper.yml' },
   desktop: { host: 'helper', summary: 'Electron helper bundle: vendor/helper sync + package-helper.mjs' },
   android: { host: 'android', summary: ':engine AAR (and the APK with --apk)' },
-  ios: { host: 'ios', summary: 'engine tests, then the xcframework when the Gluon toolchain is present or --native' },
+  ios: { host: 'helper', summary: 'engine tests on the JVM, then on the iOS simulator and NyoraEngine.xcframework (Kotlin/Native) on a Mac' },
 };
 
 export function findWorkspace(start = process.cwd()) {
@@ -37,13 +43,14 @@ export function findWorkspace(start = process.cwd()) {
   }
   const own = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
   if (looksLikeWorkspace(own)) return own;
-  throw new Error('Nyora workspace not found (a directory holding nyora-shared-datadriven, nyora-android and nyora-ios/engine); set NYORA_WORKSPACE');
+  throw new Error('Nyora workspace not found (a directory holding nyora-shared-datadriven, nyora-android and nyora-ios); set NYORA_WORKSPACE');
 }
 
-const looksLikeWorkspace = (dir) => Object.values(HOSTS).every((h) => existsSync(join(dir, h.repo)));
+const looksLikeWorkspace = (dir) =>
+  [...Object.values(HOSTS).map((h) => h.repo), ...CLIENTS].every((repo) => existsSync(join(dir, repo)));
 
-export const hostDir = (workspace, host) => join(workspace, HOSTS[host].repo);
-export const dataDir = (workspace, host) => join(workspace, HOSTS[host].repo, HOSTS[host].data);
+export const hostDir = (workspace, host) => join(workspace, TARGET_HOSTS[host].repo);
+export const dataDir = (workspace, host) => join(workspace, TARGET_HOSTS[host].repo, TARGET_HOSTS[host].data);
 
 export async function run(file, args, { cwd, env, capture = true, allowFailure = false, input } = {}) {
   return new Promise((done, reject) => {
