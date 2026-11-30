@@ -15,7 +15,7 @@ on:
         required: true
         default: "origin/main"
       native_ios:
-        description: "Also cross-compile NyoraEngine.xcframework (macOS runner, ~20 min)"
+        description: "Also build NyoraEngine.xcframework with Kotlin/Native (macOS runner)"
         type: boolean
         default: true
   repository_dispatch:
@@ -133,13 +133,6 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: zulu, java-version: 17 }
       - run: node nyora-engine/bin/nyora-engine.mjs pin "$ENGINE_REF"
-      - name: Install Gluon GraalVM 22.1.0.1 (Java 17)
-        if: ${{ github.event.inputs.native_ios != 'false' }}
-        run: |
-          mkdir -p "$HOME/.gluon/graalvm" && cd "$HOME/.gluon/graalvm"
-          curl -fsSL -o gluon.tar.gz https://github.com/gluonhq/graal/releases/download/gluon-22.1.0.1-Final/graalvm-svm-java17-darwin-m1-gluon-22.1.0.1-Final.tar.gz
-          tar -xzf gluon.tar.gz && rm gluon.tar.gz
-          echo "GRAALVM_HOME=$(find "$PWD" -maxdepth 3 -type d -path '*/Contents/Home' | head -1)" >> "$GITHUB_ENV"
       - name: Engine tests, then NyoraEngine.xcframework
         run: NYORA_JDK_DIR="$JAVA_HOME" node nyora-engine/bin/nyora-engine.mjs build --target ios --quiet ${{ github.event.inputs.native_ios == 'false' && '--no-native' || '--native' }} --ios-out "$GITHUB_WORKSPACE/dist"
       - uses: actions/upload-artifact@v4

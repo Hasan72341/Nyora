@@ -35,13 +35,12 @@ runs:
         path: nyora-android
         submodules: true
         token: ${{ inputs.token }}
-    - name: nyora-ios (the engine glue lives in engine/, its data submodule at engine/data)
+    - name: nyora-ios (receives NyoraEngine.xcframework, built from nyora-shared-datadriven)
       uses: actions/checkout@v4
       with:
         repository: Nyora-Manga/nyora-ios
-        ref: feature/wip-2026-08-08
+        ref: main
         path: nyora-ios
-        submodules: true
         token: ${{ inputs.token }}
     - name: nyora-desktop
       uses: actions/checkout@v4
