@@ -1,30 +1,43 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { sha256 } from '../engine.mjs';
 import { gradle } from '../jdk.mjs';
 import { hostDir, run } from '../workspace.mjs';
 
-/** Gluon GraalVM 22.1 (Java 17): the only toolchain Substrate 0.0.69 accepts for the iOS slice. */
-function isGluon22(home) {
-  return Boolean(home) && home.includes('22.1') && existsSync(join(home, 'bin', 'java')) && existsSync(join(home, 'bin', 'native-image'));
+/** The Objective-C class every slice must export: the Swift app's entry point into the engine. */
+export const IOS_ENTRY_CLASS = 'NyoraNativeEngine';
+
+/** The framework slices the app needs: devices, and the simulator for arm64 and x86_64 Macs. */
+export const IOS_SLICES = ['ios-arm64', 'ios-arm64_x86_64-simulator'];
+
+/** Gradle tasks per stage. The JVM parity suite runs everywhere; the rest needs Xcode. */
+export const IOS_TASKS = {
+  jvm: ['jvmTest', '--tests', 'com.nyora.ios.engine.*', '--tests', 'app.nyora.data.engine.JavaApiParityTest'],
+  native: ['linkDebugTestIosSimulatorArm64', 'assembleNyoraEngineReleaseXCFramework'],
+};
+
+/** Where the simulator test binary links, and the fixtures it reads (the simulator shares the disk). */
+export const IOS_TEST_BINARY = ['build', 'bin', 'iosSimulatorArm64', 'debugTest', 'test.kexe'];
+
+/** Kotlin/Native's test runner output: "[  PASSED  ] 3 tests." and "[  FAILED  ] 1 test, listed below:". */
+export function parseNativeTestOutput(text) {
+  const passed = Number(text.match(/\[ {2}PASSED {2}\] (\d+) tests?/)?.[1] || 0);
+  const failed = Number(text.match(/\[ {2}FAILED {2}\] (\d+) tests?, listed below/)?.[1] || 0);
+  const failures = [...text.matchAll(/^\[ {2}FAILED {2}\] ([\w.$]+)$/gm)].map((m) => m[1]);
+  return { tests: passed + failed, failures: failed, failed: [...new Set(failures)] };
 }
 
-function findGluon(log) {
-  const fromEnv = process.env.GRAALVM_HOME;
-  if (isGluon22(fromEnv)) return fromEnv;
-  if (fromEnv) log?.warn(`GRAALVM_HOME=${fromEnv} is not a usable Gluon GraalVM 22.1 (Java 17); looking in ~/.gluon/graalvm instead`);
-  const base = join(homedir(), '.gluon', 'graalvm');
-  if (!existsSync(base)) return null;
-  for (const name of readdirSync(base).sort()) {
-    const home = join(base, name, 'Contents', 'Home');
-    if (isGluon22(home)) return home;
-  }
-  return null;
+/** An available iPhone simulator, booted. Gradle's own simulator test task only runs on an arm64 JVM. */
+async function bootSimulator() {
+  const list = JSON.parse((await run('xcrun', ['simctl', 'list', 'devices', 'available', '-j'])).stdout);
+  const devices = Object.entries(list.devices).filter(([runtime]) => runtime.includes('iOS')).flatMap(([, d]) => d);
+  const device = devices.find((d) => d.state === 'Booted' && d.name.startsWith('iPhone')) || devices.find((d) => d.name.startsWith('iPhone'));
+  if (!device) throw new Error('no iPhone simulator is available (xcrun simctl list devices)');
+  if (device.state !== 'Booted') await run('xcrun', ['simctl', 'boot', device.udid], { allowFailure: true });
+  return device;
 }
 
-async function testCount(host) {
-  const dir = join(host, 'build', 'test-results', 'test');
+function testCount(dir) {
   let tests = 0;
   let failures = 0;
   if (!existsSync(dir)) return { tests, failures };
@@ -38,41 +51,70 @@ async function testCount(host) {
 }
 
 /**
- * Two stages, like the repo's own CI: the JVM test suite proves the engine set compiles with the iOS
- * glue and that the bundled catalogue is complete for this framework (DataDrivenCatalogTest), then
- * Gluon Substrate cross-compiles the same classpath into NyoraEngine.xcframework when the toolchain
- * is present (or --native insists). The framework lands in nyora-ios/vendor/nyora-engine, where the
- * app's Xcode project links it.
+ * The engine is a Kotlin Multiplatform library in the helper checkout: its iOS targets compile the
+ * same engine sources with Kotlin/Native. Stage one runs the shared engine and compat tests on the JVM
+ * (real Jsoup, org.json and java.*, so the recorded-fixture goldens stay honest). Stage two, on a Mac
+ * with Xcode, runs the same tests on the iOS simulator and assembles NyoraEngine.xcframework, which
+ * lands in nyora-ios/vendor/nyora-engine where the app's Xcode project links it.
  */
 export async function build(ctx, { native = 'auto', outDir } = {}) {
   const host = hostDir(ctx.workspace, 'ios');
-  ctx.log.step('ios: ./gradlew test in nyora-ios/engine (engine + glue on the JVM)');
-  await gradle(host, ['test'], { jdk: ctx.jdk, extraArgs: ctx.quiet ? ['-q'] : [] });
-  const tests = await testCount(host);
-  ctx.log.ok(`${tests.tests} tests, ${tests.failures} failures`);
+  const quiet = ctx.quiet ? ['-q'] : [];
+  ctx.log.step('ios: engine + compat tests on the JVM (helper checkout)');
+  await gradle(host, IOS_TASKS.jvm, { jdk: ctx.jdk, extraArgs: quiet });
+  const jvm = testCount(join(host, 'build', 'test-results', 'jvmTest'));
+  ctx.log.ok(`${jvm.tests} JVM tests, ${jvm.failures} failures`);
 
-  const gluon = findGluon(ctx.log);
-  const xcode = (await run('xcrun', ['--find', 'xcodebuild'], { allowFailure: true })).code === 0;
-  const wantNative = native === true || (native === 'auto' && gluon && xcode && process.platform === 'darwin');
-  const manifest = { host: 'ios', dataCommit: ctx.engine.git.commit, artifacts: [], checks: { jvmTests: tests, gluon: gluon || null, xcode } };
+  const xcode = process.platform === 'darwin' && (await run('xcrun', ['--find', 'xcodebuild'], { allowFailure: true })).code === 0;
+  const wantNative = native === true || (native === 'auto' && xcode);
+  const manifest = { host: 'ios', dataCommit: ctx.engine.git.commit, artifacts: [], checks: { jvmTests: jvm, xcode } };
   if (!wantNative) {
-    const why = !gluon ? 'Gluon GraalVM 22.1 not found (GRAALVM_HOME or ~/.gluon/graalvm)' : !xcode ? 'xcodebuild not available' : 'skipped';
-    ctx.log.warn(`ios: xcframework not built here: ${why}. Run with --native on a Mac with Gluon 22.1 to refresh nyora-ios/vendor/nyora-engine.`);
+    const why = native === false ? 'skipped (--no-native)' : 'Xcode not available (Kotlin/Native iOS targets build on macOS only)';
+    ctx.log.warn(`ios: xcframework not built here: ${why}.`);
     manifest.notes = ['xcframework skipped: ' + why];
     return manifest;
   }
-  if (!gluon) throw new Error('--native requested but no Gluon GraalVM 22.1 found (GRAALVM_HOME)');
+  if (!xcode) throw new Error('--native requested but xcodebuild is not available (Kotlin/Native iOS targets need macOS with Xcode)');
+
+  ctx.log.step('ios: link the simulator tests and assembleNyoraEngineReleaseXCFramework (Kotlin/Native)');
+  await gradle(host, IOS_TASKS.native, { jdk: ctx.jdk, extraArgs: quiet });
+  const device = await bootSimulator();
+  ctx.log.step(`ios: the same tests on the ${device.name} simulator`);
+  const sim = await run('xcrun', ['simctl', 'spawn', device.udid, join(host, ...IOS_TEST_BINARY)], {
+    allowFailure: true,
+    env: { SIMCTL_CHILD_NYORA_FIXTURES: join(host, 'testdata') },
+  });
+  manifest.checks.simulatorTests = { device: device.name, ...parseNativeTestOutput(sim.stdout + '\n' + sim.stderr) };
+  if (sim.code !== 0 || manifest.checks.simulatorTests.failures || !manifest.checks.simulatorTests.tests) {
+    throw new Error(`simulator tests failed (exit ${sim.code}): ${manifest.checks.simulatorTests.failed.join(', ') || (sim.stdout + sim.stderr).split('\n').slice(-15).join('\n')}`);
+  }
+  ctx.log.ok(`${manifest.checks.simulatorTests.tests} simulator tests passed on ${device.name}`);
+
+  const built = join(host, 'build', 'XCFrameworks', 'release', 'NyoraEngine.xcframework');
   const out = outDir || join(ctx.workspace, 'nyora-ios', 'vendor', 'nyora-engine');
-  ctx.log.step(`ios: scripts/buildIosXcframework.sh -> ${out}`);
-  await run('bash', ['scripts/buildIosXcframework.sh'], { cwd: host, capture: false, env: { OUT_DIR: out, GRAALVM_HOME: gluon, JAVA_HOME: ctx.jdk.home } });
-  const dylib = join(out, 'NyoraEngine.xcframework', 'ios-arm64', 'nyoraengine.dylib');
-  const symbols = (await run('nm', ['-gU', dylib], { allowFailure: true })).stdout;
-  const exported = ['nyora_request', 'nyora_register_http', 'nyora_free', 'nyora_create_isolate'].filter((s) => symbols.includes(s));
-  if (exported.length !== 4) throw new Error(`xcframework exports ${exported.join(', ') || 'none'} of the four nyora_* entry points`);
-  const size = statSync(dylib).size;
-  ctx.log.ok(`NyoraEngine.xcframework ${(size / 1e6).toFixed(1)} MB, entry points ${exported.join(' ')}`);
-  manifest.artifacts.push({ path: join(out, 'NyoraEngine.xcframework'), dylibSha256: sha256(readFileSync(dylib)), bytes: size });
-  manifest.checks.entryPoints = exported;
-  manifest.notes = ['the xcframework is committed in nyora-ios/vendor/nyora-engine (git LFS); commit nyora-ios so its CI builds against it'];
+  const target = join(out, 'NyoraEngine.xcframework');
+  rmSync(target, { recursive: true, force: true });
+  // dSYMs stay in the build: the app does not need them and they would double the LFS upload.
+  cpSync(built, target, { recursive: true, verbatimSymlinks: true, filter: (src) => basename(src) !== 'dSYMs' });
+  const plist = join(target, 'Info.plist');
+  for (let i = IOS_SLICES.length - 1; i >= 0; i--) {
+    await run('/usr/libexec/PlistBuddy', ['-c', `Delete :AvailableLibraries:${i}:DebugSymbolsPath`, plist], { allowFailure: true });
+  }
+
+  const slices = [];
+  for (const slice of IOS_SLICES) {
+    const binary = join(target, slice, 'NyoraEngine.framework', 'NyoraEngine');
+    if (!existsSync(binary)) throw new Error(`NyoraEngine.xcframework has no ${slice} slice`);
+    const archs = (await run('lipo', ['-archs', binary], { allowFailure: true })).stdout.split(/\s+/).filter(Boolean);
+    const symbols = (await run('nm', ['-gU', binary], { allowFailure: true })).stdout;
+    if (!new RegExp(`_OBJC_CLASS_\\$_\\w*${IOS_ENTRY_CLASS}\\b`).test(symbols)) {
+      throw new Error(`${slice}: ${IOS_ENTRY_CLASS} is not exported`);
+    }
+    slices.push({ slice, archs, bytes: statSync(binary).size, sha256: sha256(readFileSync(binary)) });
+    ctx.log.ok(`${slice}: ${archs.join('+')} ${(statSync(binary).size / 1e6).toFixed(1)} MB, exports ${IOS_ENTRY_CLASS}`);
+  }
+  manifest.artifacts.push({ path: target, slices });
+  manifest.checks.entryClass = IOS_ENTRY_CLASS;
+  manifest.notes = ['commit nyora-ios/vendor/nyora-engine (the binaries are in git LFS) so its CI builds against it'];
   return manifest;
 }
