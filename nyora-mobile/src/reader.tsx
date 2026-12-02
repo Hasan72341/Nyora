@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, View, useWindowDimensions } from 'react-native';
+import { finishImage, resolveImage, type ImageCells } from './decode';
 import { store } from './device';
 import { openChapter, readPage, invalidatePage, repairChapter, type ChapterPages } from './media';
 import { hydrateWindow, type ChapterRef, type Mode } from './reading';
@@ -66,10 +67,11 @@ function Pages({
   const [index, setIndex] = useState(initial),
     [chrome, setChrome] = useState(true);
   const [repairing, setRepairing] = useState(false);
-  const [uris, setUris] = useState<Record<number, string>>({}),
-    [ratios, setRatios] = useState<Record<number, number>>({});
-  const [error, setError] = useState(''),
-    [displayed, setDisplayed] = useState<number>();
+  const [cells, setCells] = useState<ImageCells>({});
+  const [requestError, setError] = useState('');
+  const visibleCell = cells[index];
+  const displayed = visibleCell?.ratio ? index : undefined;
+  const error = requestError || (visibleCell?.failed ? 'This page could not be displayed.' : '');
   const list = useRef<FlatList<number>>(null),
     startIndex = useRef(initial),
     current = useRef(index),
@@ -91,10 +93,9 @@ function Pages({
     let live = true;
     const epoch = ++generation.current;
     setError('');
-    setDisplayed(undefined);
     readPage(chapter, pages, index)
       .then((uri) => {
-        if (live && generation.current === epoch) setUris((prior) => ({ ...prior, [index]: uri }));
+        if (live && generation.current === epoch) setCells((prior) => resolveImage(prior, index, uri));
       })
       .catch((e) => {
         if (live) setError(failure(e));
@@ -103,11 +104,6 @@ function Pages({
       live = false;
     };
   }, [index, chapter, pages]);
-  useEffect(() => {
-    if (!uris[index]) return;
-    // A prefetched image may already be mounted when it becomes the visible page.
-    if (ratios[index]) setDisplayed(index);
-  }, [index, uris, ratios]);
   useEffect(() => {
     if (displayed !== index) return;
     store.record(chapter, index, total);
@@ -118,7 +114,7 @@ function Pages({
       async (n) => {
         if (n === index) return;
         const uri = await readPage(chapter, pages, n, true);
-        if (live) setUris((values) => ({ ...values, [n]: uri }));
+        if (live) setCells((prior) => resolveImage(prior, n, uri));
       },
       () => live && current.current === index,
     ).catch(() => {});
@@ -129,12 +125,12 @@ function Pages({
   const measurements = React.useMemo(() => {
     let offset = 0;
     return indices.map((i) => {
-      const length = webtoon ? Math.round(frame.width / (ratios[i] ?? 0.7)) : frame.width;
+      const length = webtoon ? Math.round(frame.width / (cells[i]?.ratio ?? 0.7)) : frame.width;
       const item = { length, index: i, offset };
       offset += length;
       return item;
     });
-  }, [indices, frame.width, webtoon, ratios]);
+  }, [indices, frame.width, webtoon, cells]);
   function jump(i: number) {
     if (i < 0 || i >= total) return;
     current.current = i;
@@ -147,22 +143,8 @@ function Pages({
     store.setPreferences({ mode: next });
   }
   const downloaded = !!store.get('download', store.chapterId(chapter));
-  function forget(n: number) {
-    setDisplayed(undefined);
-    setRatios((old) => {
-      const next = { ...old };
-      delete next[n];
-      return next;
-    });
-    setUris((old) => {
-      const next = { ...old };
-      delete next[n];
-      return next;
-    });
-  }
   function refresh() {
     if (error && !downloaded) invalidatePage(chapter, pages, index);
-    forget(index);
     reopen(index);
   }
   async function repair() {
@@ -221,43 +203,44 @@ function Pages({
           maxToRenderPerBatch={4}
           windowSize={5}
           keyExtractor={(n) => String(n)}
-          extraData={[uris, frame, ratios, index]}
-          renderItem={({ item: n }) => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={'Page ' + (n + 1) + ', toggle controls'}
-              onPress={() => setChrome((v) => !v)}
-              style={{
-                width: frame.width,
-                height: webtoon ? measurements[n].length : frame.height,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {uris[n] ? (
-                <Image
-                  key={uris[n]}
-                  testID={'page-image-' + n}
-                  source={{ uri: uris[n] }}
-                  resizeMode={webtoon ? 'stretch' : 'contain'}
-                  style={{ width: '100%', height: '100%' }}
-                  onLoad={({ nativeEvent }) => {
-                    const { width: w, height: h } = nativeEvent.source;
-                    if (w && h) setRatios((old) => (old[n] === w / h ? old : { ...old, [n]: w / h }));
-                    if (current.current === n) setDisplayed(n);
-                  }}
-                  onError={() => {
-                    if (current.current === n) {
-                      forget(n);
-                      setError('This page could not be displayed.');
+          extraData={[cells, frame, index]}
+          renderItem={({ item: n }) => {
+            const uri = cells[n]?.uri;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={'Page ' + (n + 1) + ', toggle controls'}
+                onPress={() => setChrome((v) => !v)}
+                style={{
+                  width: frame.width,
+                  height: webtoon ? measurements[n].length : frame.height,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {uri ? (
+                  <Image
+                    key={uri}
+                    testID={'page-image-' + n}
+                    source={{ uri }}
+                    resizeMode={webtoon ? 'stretch' : 'contain'}
+                    style={{ width: '100%', height: '100%' }}
+                    onLoad={({ nativeEvent }) => {
+                      const { width: w, height: h } = nativeEvent.source;
+                      setCells((previous) =>
+                        finishImage(previous, n, { uri, ratio: w && h ? w / h : 0.7 }),
+                      );
+                    }}
+                    onError={() =>
+                      setCells((previous) => finishImage(previous, n, { uri, failed: true }))
                     }
-                  }}
-                />
-              ) : n === index && !error ? (
-                <Loading label={'Page ' + (n + 1)} />
-              ) : null}
-            </Pressable>
-          )}
+                  />
+                ) : n === index && !error ? (
+                  <Loading label={'Page ' + (n + 1)} />
+                ) : null}
+              </Pressable>
+            );
+          }}
         />
         {!!error && (
           <View style={{ position: 'absolute', top: 12, left: 14, right: 14 }}>

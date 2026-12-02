@@ -18,7 +18,7 @@
       "allowBackup": false
     },
     "plugins": [
-      "@nyora/engine",
+      ["@nyora/engine", { "allowHttpSources": true }],
       "expo-sqlite"
     ]
   }

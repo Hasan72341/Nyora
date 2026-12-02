@@ -105,11 +105,9 @@ async function cmdCheck(ws, opts, { jdk } = {}) {
   if (report.git.dirty && !opts['allow-dirty']) problems.push(`${report.git.dirty} uncommitted change(s) in ${dir}; a release builds committed engine code only (use --allow-dirty to inspect anyway)`);
   log.info(`engine ${report.git.short}${report.git.branch ? ` (${report.git.branch})` : ''}: ${report.registry.length} engines, ${report.factories.length} factories, ${report.rows.total} rows / ${report.rows.live} live, schema enum ${report.schemaEngines}`);
   for (const a of Object.values(report.audits)) (a.complete ? log.ok : log.fail)(summarize(a));
-  if (dir === dataDir(ws, 'helper')) {
-    const overlays = await syncOverlays(ws, { check: true });
-    if (overlays.ok) log.ok('host overlays match patches.json');
-    else problems.push(`host overlays lag patches.json (run \`nyora-engine pin\` or tools/generate-overlays.py): ${overlays.stale.join(', ')}`);
-  }
+  const overlays = await syncOverlays(ws, { check: true, data: dir });
+  if (overlays.ok) log.ok('host overlays match patches.json');
+  else problems.push(`host overlays lag patches.json (run \`nyora-engine pin\` or tools/generate-overlays.py): ${overlays.stale.join(', ')}`);
   if (opts.jvm) {
     const j = jdk || resolveJdk(ws, opts.jdk);
     log.step(`./gradlew test (${j.source})`);

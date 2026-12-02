@@ -19,41 +19,7 @@ if ! gh release view "$tag" >/dev/null 2>&1; then
   } > "$dir/receipt"
   gh release create "$tag" --draft --target "$GITHUB_SHA" --title 'Nyora Mobile' --notes-file "$dir/receipt"
 fi
-gh release view "$tag" --json body --jq .body > "$dir/receipt"
-grep -Fxq "App commit: $GITHUB_SHA" "$dir/receipt"
-grep -Fxq "SDK manifest: $sha" "$dir/receipt"
-run=$(awk '/^Original workflow run: [0-9]+$/ {print $4}' "$dir/receipt")
-[[ "$run" =~ ^[0-9]+$ ]]
-# Signing bytes can vary on a retry. Recover the checksummed originals from the
-# recorded workflow and only fill missing draft assets.
-mkdir "$dir/artifacts" "$dir/uploaded"
-gh release view "$tag" --json assets --jq '.assets[].name' > "$dir/names"
-draft=$(gh release view "$tag" --json isDraft --jq .isDraft)
-for name in Nyora.apk Nyora.ipa engine-sdk.lock.json; do
-  if grep -Fxq "$name" "$dir/names"; then
-    gh release download "$tag" --pattern "$name" --dir "$dir/artifacts"
-  else
-    [[ "$draft" = true ]]
-    case "$name" in
-      Nyora.apk) artifact=signed-android ;;
-      Nyora.ipa) artifact=signed-ios ;;
-      engine-sdk.lock.json) artifact=verified-app-sdk-lock ;;
-    esac
-    gh run download "$run" --name "$artifact" --dir "$dir/artifacts"
-  fi
-done
-(cd "$dir/artifacts" && sha256sum Nyora.apk Nyora.ipa engine-sdk.lock.json > SHA256SUMS)
-while read -r line; do grep -Fxq "$line" "$dir/receipt"; done < "$dir/artifacts/SHA256SUMS"
-cmp "$dir/artifacts/engine-sdk.lock.json" "$lock"
-for name in Nyora.apk Nyora.ipa engine-sdk.lock.json SHA256SUMS; do
-  if ! grep -Fxq "$name" "$dir/names"; then
-    [[ "$draft" = true ]]
-    gh release upload "$tag" "$dir/artifacts/$name"
-  elif [[ "$name" = SHA256SUMS ]]; then
-    gh release download "$tag" --pattern "$name" --dir "$dir/uploaded"
-    cmp "$dir/uploaded/$name" "$dir/artifacts/$name"
-  fi
-done
+node nyora-mobile/scripts/release-assets.mjs "$tag" "$dir" "$GITHUB_SHA" "$sha" "$lock"
 receipt=nyora-mobile/release-receipt.json
 inputs_commit=$(node --input-type=module -e 'import {appInputsCommit} from "./nyora-mobile/scripts/verification.mjs"; console.log(appInputsCommit())')
 jq -n --arg sdk "$sha" --arg app "$GITHUB_SHA" --arg inputs "$inputs_commit" --arg tag "$tag" '{sdkSha256:$sdk,appCommit:$app,appInputsCommit:$inputs,tag:$tag}' > "$receipt"

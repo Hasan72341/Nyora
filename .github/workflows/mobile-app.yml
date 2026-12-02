@@ -82,6 +82,7 @@ jobs:
           token: ${{ github.token }}
       - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - run: cd nyora-mobile/android && ./gradlew :app:assembleRelease
+      - run: python3 nyora-mobile/tests/compiled-network.py nyora-mobile/android/app/build/outputs/apk/release/app-release.apk --aapt2 "$ANDROID_HOME/build-tools/37.0.0/aapt2"
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -130,6 +131,7 @@ jobs:
           token: ${{ github.token }}
       - run: cd nyora-mobile/ios && pod install
       - run: cd nyora-mobile && xcodebuild -workspace ios/Nyora.xcworkspace -scheme Nyora -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
+      - run: python3 nyora-mobile/tests/compiled-network.py nyora-mobile/build/device/Build/Products/Release-iphoneos/Nyora.app
       - id: smoke
         run: cd nyora-mobile && bash scripts/ios-smoke.sh
       - uses: actions/upload-artifact@v4

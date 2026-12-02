@@ -1,0 +1,10 @@
+appId: xyz.nyora.reader.mobile
+---
+- launchApp
+- openLink: nyora-mobile://http-image-probe
+- extendedWaitUntil:
+    visible:
+      id: http-image-loaded
+    timeout: 30000
+- takeScreenshot: http-image
+- stopApp
