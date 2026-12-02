@@ -59,14 +59,17 @@ export async function publishSdk({candidate, tag, artifactId, pins}) {
     }
     const uploaded = join(temp, 'uploaded');
     mkdirSync(uploaded);
+    const originalSha = release.body.match(/^Manifest SHA-256: ([0-9a-f]{64})$/m)?.[1];
+    if (!originalSha) throw Error('Release has no original manifest receipt');
     if (!release.isDraft) {
       gh(['release','download',tag,'--dir',uploaded]);
       if (assetNames.some(name => !existsSync(join(uploaded, name))) || readdirSync(uploaded).length !== assetNames.length) throw Error('Incomplete published release');
-      return await verify(uploaded, temp, pins, tag);
+      const observed = await verify(uploaded, temp, pins, tag);
+      if (observed !== originalSha) throw Error('Published manifest digest differs from its original release receipt');
+      return observed;
     }
     const originalId = release.body.match(/^Original build artifact: (\d+)$/m)?.[1];
-    const originalSha = release.body.match(/^Manifest SHA-256: ([0-9a-f]{64})$/m)?.[1];
-    if (!originalId || !originalSha) throw Error('Draft is missing its original build receipt');
+    if (!originalId) throw Error('Draft is missing its original build receipt');
     let original = candidate;
     if (originalSha !== candidateSha) {
       original = join(temp, 'original');

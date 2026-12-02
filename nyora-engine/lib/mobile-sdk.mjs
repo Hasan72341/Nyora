@@ -59,6 +59,8 @@ function immutableWrite(path, bytes) {
   } else writeFileSync(path, bytes, { flag: 'wx' });
 }
 export function packageSdk({ android, ios, out, baseUrl, expectedPins = {} }) {
+  const dirty = execFileSync('git', ['status','--porcelain','--','nyora-engine','packages/nyora-engine'], {cwd:compilerRoot, encoding:'utf8'}).trim();
+  if (dirty) throw Error('Uncommitted packaging inputs: ' + dirty);
   const artifacts = {};
   let provenance;
   for (const [platform, file] of Object.entries({ android, ios })) {
