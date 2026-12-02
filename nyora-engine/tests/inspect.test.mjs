@@ -53,3 +53,24 @@ test('a registered engine with no row is a problem; a complete tree has none', a
   assert.equal(clean.audits.web.visible, 2);
   assert.equal(clean.audits.desktop.visible, 3);
 });
+
+test('check --data runs the selected checkout overlay check and rejects a stale blocked list', async () => {
+  const dir = fixture({registerFuture: true});
+  mkdirSync(join(dir, 'tools'));
+  writeFileSync(join(dir, 'patches.json'), JSON.stringify({deadSources: []}));
+  writeFileSync(join(dir, 'blocked-sources.json'), JSON.stringify({deadSourceIds: ['RESTORED']}));
+  writeFileSync(join(dir, 'tools/generate-overlays.py'), [
+    'import json, sys, pathlib',
+    'assert sys.argv[1:] == ["--check"]',
+    'if json.load(open("patches.json"))["deadSources"] != json.load(open("blocked-sources.json"))["deadSourceIds"]:',
+    '    print("STALE\\n  " + str(pathlib.Path("blocked-sources.json").resolve()))',
+    '    sys.exit(1)',
+  ].join('\n'));
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const cli = fileURLToPath(new URL('../bin/nyora-engine.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [cli, 'check', '--allow-dirty', '--data', dir],
+    {env: {...process.env, NYORA_WORKSPACE: tmpdir()}, encoding: 'utf8'});
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout + result.stderr, /overlays lag patches.json.*blocked-sources\.json/);
+});
