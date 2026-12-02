@@ -1,0 +1,28 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+def sdk = file('../vendor')
+def manifest = new groovy.json.JsonSlurper().parse(new File(sdk, 'manifest.json'))
+group = 'xyz.nyora'
+version = '1.0.0'
+android {
+  namespace 'xyz.nyora.expo'
+  defaultConfig { minSdk 24 }
+  compileOptions {
+    coreLibraryDesugaringEnabled true
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+def assets = layout.buildDirectory.dir('generated/nyora-assets')
+def bundleManifest = tasks.register('bundleNyoraManifest', Copy) {
+  from(new File(sdk, 'manifest.json'))
+  into(assets.map { it.dir('nyora-sdk') })
+}
+android.sourceSets.main.assets.srcDir(assets.get().asFile)
+tasks.named('preBuild').configure { dependsOn(bundleManifest) }
+dependencies {
+  implementation "xyz.nyora:mobile-engine:${manifest.provenance.compilerCommit}-${manifest.provenance.sourceCommit}"
+  coreLibraryDesugaring manifest.androidDesugaring
+}

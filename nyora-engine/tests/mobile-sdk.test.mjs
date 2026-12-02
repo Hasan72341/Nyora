@@ -45,6 +45,10 @@ test('complete immutable release installs both artifacts and exact metadata; res
   const meta = JSON.parse(readFileSync(join(f.vendor, 'manifest.json')));
   assert.deepEqual(meta.provenance, f.pins);
   assert.equal(meta.apiVersion, 1);
+  const version = f.pins.compilerCommit + '-' + f.pins.sourceCommit;
+  const module = join(f.vendor, 'maven/xyz/nyora/mobile-engine', version, 'mobile-engine-' + version);
+  assert.match(readFileSync(module + '.pom', 'utf8'), /<artifactId>jsoup<\/artifactId>/);
+  assert.deepEqual(readFileSync(module + '.aar'), readFileSync(f.android));
   assert.ok(meta.androidDependencies.some(dep => dep.startsWith('org.jsoup:jsoup:')));
   assert.deepEqual(readFileSync(join(f.vendor, 'nyora-engine.aar')), readFileSync(f.android));
   assert.equal(readFileSync(join(f.vendor,'NyoraEngine.xcframework/ios-arm64/NyoraEngine.framework/NyoraEngine'),'utf8'), 'fixture');

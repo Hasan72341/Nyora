@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -70,10 +70,42 @@ export function packageSdk({ android, ios, out, baseUrl }) {
   immutableWrite(join(out, 'engine-sdk.lock.json'), json(lock));
   return lock;
 }
+// Publish a local Maven module so Gradle follows transitive dependencies during AAR packaging.
+function writeMavenModule(stage, manifest) {
+  const version = manifest.provenance.compilerCommit + '-' + manifest.provenance.sourceCommit;
+  const dir = join(stage, 'maven/xyz/nyora/mobile-engine', version);
+  mkdirSync(dir, { recursive: true });
+  const stem = join(dir, 'mobile-engine-' + version);
+  linkSync(join(stage, names.android), stem + '.aar');
+  const dependencies = manifest.androidDependencies.map(coordinate => {
+    const [group, name, release] = coordinate.split(':');
+    return `<dependency><groupId>${group}</groupId><artifactId>${name}</artifactId><version>${release}</version><scope>compile</scope></dependency>`;
+  });
+  writeFileSync(stem + '.pom', `<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+<groupId>xyz.nyora</groupId><artifactId>mobile-engine</artifactId><version>${version}</version>
+<packaging>aar</packaging><dependencies>${dependencies.join('\n')}</dependencies></project>\n`);
+}
+
 async function download(url) {
   if (url.protocol === 'file:') return readFileSync(fileURLToPath(url));
   if (url.protocol !== 'https:') throw Error('SDK downloads require HTTPS or a local file');
-  const response = await fetch(url, { signal: AbortSignal.timeout(300000) });
+  let downloadUrl = url;
+  let headers;
+  // Private GitHub releases require the authenticated assets API. Restrict credentials to api.github.com.
+  const release = url.hostname === 'github.com' && url.pathname.match(/^\/([^/]+)\/([^/]+)\/releases\/download\/([^/]+)\/([^/]+)$/);
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  if (token && release) {
+    const [, owner, repo, tag, name] = release;
+    const endpoint = new URL(`https://api.github.com/repos/${owner}/${repo}/releases/tags/${tag}`);
+    const auth = { Authorization: 'Bearer ' + token };
+    const metadata = await fetch(endpoint, { headers: auth, signal: AbortSignal.timeout(30000) });
+    if (!metadata.ok) throw Error('SDK release lookup failed: HTTP ' + metadata.status);
+    const asset = (await metadata.json()).assets.find(asset => asset.name === decodeURIComponent(name));
+    if (!asset || !Number.isSafeInteger(asset.id)) throw Error('SDK release asset unavailable: ' + name);
+    downloadUrl = new URL(`https://api.github.com/repos/${owner}/${repo}/releases/assets/${asset.id}`);
+    headers = { ...auth, Accept: 'application/octet-stream' };
+  }
+  const response = await fetch(downloadUrl, { headers, signal: AbortSignal.timeout(300000) });
   if (!response.ok) throw Error('SDK download failed: HTTP ' + response.status + ' ' + url.pathname);
   return Buffer.from(await response.arrayBuffer());
 }
@@ -105,6 +137,7 @@ export async function installSdk(lock, destination) {
       execFileSync('python3', [archiveTool, platform, file, ...(platform === 'ios' ? [stage] : [])], { stdio: 'pipe' });
       if (platform === 'ios') rmSync(file);
     }
+    writeMavenModule(stage, manifest);
     writeFileSync(join(stage, 'manifest.json'), manifestBytes);
     writeFileSync(join(stage, 'engine-sdk.lock.json'), json(lock));
     const release = join(store, lock.manifestSha256 + '-' + randomUUID());
