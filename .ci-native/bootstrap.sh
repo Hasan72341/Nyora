@@ -6,9 +6,10 @@ git clone --no-checkout "$NYORA_CHECK_ROOT/.ci-native/host.bundle" "$NYORA_HOST"
 git -C "$NYORA_HOST" checkout --detach 0cdaabb
 git clone --no-checkout "$NYORA_CHECK_ROOT/.ci-native/sources.bundle" "$NYORA_HOST/data"
 git -C "$NYORA_HOST/data" checkout --detach 8bfb07b
-export NYORA_JDK_DIR="$JAVA_HOME_17_X64"
 if [[ "$(uname)" == Darwin ]]; then
-  NYORA_JDK_DIR="$(/usr/libexec/java_home -v 17)"
+  export NYORA_JDK_DIR="$(/usr/libexec/java_home -v 17)"
+else
+  export NYORA_JDK_DIR="$JAVA_HOME_17_X64"
 fi
 export JAVA_HOME="$NYORA_JDK_DIR"
 node nyora-engine/bin/nyora-engine.mjs mobile build "$1" --host "$NYORA_HOST" --out "$OUT/native"
