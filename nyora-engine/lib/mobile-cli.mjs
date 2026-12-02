@@ -39,7 +39,13 @@ export async function mobileCli(opts) {
     const testBinary = join(out, 'source-profile-test');
     await run('xcrun', ['swiftc', join(root, 'packages/nyora-engine/ios/SourceProfile.swift'), join(root, 'nyora-engine/mobile/apple-test/main.swift'), '-o', testBinary], { capture: false });
     await run(testBinary, [], { capture: false });
-    await buildIos({ workspace, jdk: resolveJdk(workspace, opts.jdk), quiet: false, log, engine: { git: { commit: pins.sourceCommit } } }, { native: true, outDir: out });
+    const fixtureRoot = join(host, 'testdata/fixtures');
+    const { sources } = JSON.parse(readFileSync(join(fixtureRoot, 'index.json')));
+    const zones = new Set(sources.map(id => JSON.parse(readFileSync(join(fixtureRoot, id.replace(/^data:/, ''), 'fixture.json'))).timeZone));
+    if (zones.size !== 1 || typeof [...zones][0] !== 'string') throw Error('Expected one recording time zone for the native fixture suite');
+    const [fixtureZone] = zones;
+    new Intl.DateTimeFormat('en', { timeZone: fixtureZone }); // Check the zone before passing it to the test runtime.
+    await buildIos({ workspace, jdk: resolveJdk(workspace, opts.jdk), quiet: false, log, engine: { git: { commit: pins.sourceCommit } } }, { native: true, outDir: out, fixtureZone });
     file = join(out, 'NyoraEngine.xcframework.zip');
     archiveFramework(join(out, 'NyoraEngine.xcframework'), file);
   }

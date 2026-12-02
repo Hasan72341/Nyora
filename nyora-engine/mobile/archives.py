@@ -7,6 +7,7 @@ import stat
 import sys
 import zipfile
 from pathlib import Path, PurePosixPath
+from native_formats import check_class, check_framework
 
 operation, source, *args = sys.argv[1:]
 if operation == "pack":
@@ -60,10 +61,15 @@ with zipfile.ZipFile(source) as archive:
         raise ValueError(f"Missing {operation} entries: {sorted(required)}")
 
     if operation == "android":
-        for resource, digest in zip(("catalogue.json", "blocked-sources.json"), args, strict=True):
+        if len(args) != 2:
+            raise ValueError("Both Android bundled resource digests are required")
+        for resource, digest in zip(("catalogue.json", "blocked-sources.json"), args):
             if hashlib.sha256(archive.read("assets/nyora/" + resource)).hexdigest() != digest:
                 raise ValueError(f"Android bundled resource checksum mismatch: {resource}")
         with zipfile.ZipFile(io.BytesIO(archive.read("classes.jar"))) as classes:
             for name in ("xyz/nyora/mobile/MobileEngine", "com/nyora/ios/engine/DataDrivenEngine", "app/nyora/data/engine/EngineRegistry"):
                 if name + ".class" not in classes.namelist():
                     raise ValueError(f"Missing Android engine class: {name}")
+                check_class(classes.read(name + ".class"), name)
+    else:
+        check_framework(archive)
