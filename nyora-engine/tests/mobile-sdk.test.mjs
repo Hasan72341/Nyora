@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packageSdk, installSdk, sha256, sealArtifact } from '../lib/mobile-sdk.mjs';
 
 function fixture(t) {
@@ -24,13 +24,9 @@ function fixture(t) {
     ].join('\n'), path, JSON.stringify(entries)]);
     return path;
   };
-  const classes = archive('classes.jar', ['xyz/nyora/mobile/MobileEngine.class','com/nyora/ios/engine/DataDrivenEngine.class','app/nyora/data/engine/EngineRegistry.class']);
-  const android = archive('nyora-engine.aar', ['AndroidManifest.xml','assets/nyora/catalogue.json','assets/nyora/blocked-sources.json']);
-  execFileSync('python3', ['-c','import zipfile,sys; zipfile.ZipFile(sys.argv[1],"a").write(sys.argv[2],"classes.jar")', android, classes]);
-  const ios = archive('NyoraEngine.xcframework.zip', [
-    'NyoraEngine.xcframework/Info.plist', ...['ios-arm64','ios-arm64_x86_64-simulator'].map(s =>
-      'NyoraEngine.xcframework/' + s + '/NyoraEngine.framework/NyoraEngine'),
-  ]);
+  execFileSync('python3', [fileURLToPath(new URL('./mobile-fixtures.py', import.meta.url)), dir]);
+  const android = join(dir, 'nyora-engine.aar');
+  const ios = join(dir, 'NyoraEngine.xcframework.zip');
   const seal = (platform, file, provenance = pins) => sealArtifact({ platform, file, pins: provenance });
   const bundle = () => packageSdk({ android, ios, out, baseUrl: pathToFileURL(out + '/').href });
   seal('android', android);
@@ -55,7 +51,7 @@ test('complete immutable release installs both artifacts and exact metadata; res
   assert.deepEqual(readFileSync(module + '.aar'), readFileSync(f.android));
   assert.ok(meta.androidDependencies.some(dep => dep.startsWith('org.jsoup:jsoup:')));
   assert.deepEqual(readFileSync(join(f.vendor, 'nyora-engine.aar')), readFileSync(f.android));
-  assert.equal(readFileSync(join(f.vendor,'NyoraEngine.xcframework/ios-arm64/NyoraEngine.framework/NyoraEngine'),'utf8'), 'fixture');
+  assert.equal(readFileSync(join(f.vendor,'NyoraEngine.xcframework/ios-arm64/NyoraEngine.framework/NyoraEngine')).readUInt32LE(0), 0xfeedfacf);
 });
 
 test('packaging refuses missing and mixed provenance before producing a lock', t => {
@@ -95,5 +91,44 @@ test('missing simulator slice and unsafe archive paths fail before install', asy
     writeFileSync(join(f.out, 'manifest.json'), manifest);
     await assert.rejects(installSdk({ ...lock, manifestSha256: sha256(manifest) }, f.vendor));
     assert.deepEqual(JSON.parse(readFileSync(join(f.vendor, 'manifest.json'))).provenance, f.pins);
+  }
+});
+
+test('validly hashed but incomplete frameworks and malformed class files preserve the active SDK', async t => {
+  const f = fixture(t);
+  const lock = f.bundle();
+  await installSdk(lock, f.vendor);
+  const original = realpathSync(f.vendor);
+  for (const [platform, source, entry, replace] of [
+    ['ios', f.ios, 'ios-arm64/NyoraEngine.framework/Modules/module.modulemap', false],
+    ['ios', f.ios, 'ios-arm64/NyoraEngine.framework/NyoraEngine', true],
+    ['android', f.android, 'classes.jar', true],
+  ]) {
+    const file = join(f.dir, 'malformed.zip');
+    execFileSync('python3', ['-c', [
+      'import io,sys,zipfile',
+      'source,out,entry,replace=sys.argv[1:]',
+      'with zipfile.ZipFile(source) as src, zipfile.ZipFile(out,"w") as dest:',
+      ' for name in src.namelist():',
+      '  data=src.read(name)',
+      '  if name.endswith(entry):',
+      '   if replace=="false": continue',
+      '   if entry=="classes.jar":',
+      '    buf=io.BytesIO()',
+      '    with zipfile.ZipFile(io.BytesIO(data)) as old, zipfile.ZipFile(buf,"w") as new:',
+      '     for cls in old.namelist(): new.writestr(cls,b"broken" if cls.endswith("MobileEngine.class") else old.read(cls))',
+      '    data=buf.getvalue()',
+      '   else: data=b"broken"',
+      '  dest.writestr(name,data)',
+    ].join('\n'), source,file,entry,String(replace)]);
+    const manifest = JSON.parse(readFileSync(join(f.vendor,'manifest.json')));
+    const bytes = readFileSync(file);
+    Object.assign(manifest.artifacts[platform], {sha256:sha256(bytes), bytes:bytes.length});
+    writeFileSync(join(f.out, manifest.artifacts[platform].name), bytes);
+    const text = JSON.stringify(manifest);
+    writeFileSync(join(f.out,'manifest.json'), text);
+    await assert.rejects(installSdk({...lock, manifestSha256:sha256(text)}, f.vendor));
+    assert.equal(realpathSync(f.vendor), original);
+    writeFileSync(join(f.out, manifest.artifacts[platform].name), readFileSync(source));
   }
 });
