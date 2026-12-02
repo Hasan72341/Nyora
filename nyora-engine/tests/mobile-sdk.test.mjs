@@ -10,7 +10,7 @@ import { packageSdk, installSdk, sha256, sealArtifact } from '../lib/mobile-sdk.
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'nyora-sdk-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const pins = { sourceCommit: 'a'.repeat(40), hostCommit: 'b'.repeat(40), compilerCommit: 'c'.repeat(40),
+  const pins = { sourceCommit: 'a'.repeat(40), hostCommit: 'b'.repeat(40), compilerCommit: execFileSync('git', ['rev-parse','HEAD'], {cwd:fileURLToPath(new URL('../../',import.meta.url)), encoding:'utf8'}).trim(),
     catalogueSha256: sha256('fixture'), blockedSha256: sha256('fixture'), patchesSha256: '3'.repeat(64) };
   const out = join(dir, 'release');
   const vendor = join(dir, 'vendor');
@@ -131,4 +131,61 @@ test('validly hashed but incomplete frameworks and malformed class files preserv
     assert.equal(realpathSync(f.vendor), original);
     writeFileSync(join(f.out, manifest.artifacts[platform].name), readFileSync(source));
   }
+});
+
+test('packager verifies its own compiler and the workflow-selected revisions', t => {
+  const f = fixture(t);
+  const wrong = {...f.pins, compilerCommit:'e'.repeat(40)};
+  f.seal('ios', f.ios, wrong);
+  f.seal('android', f.android, wrong);
+  assert.throws(f.bundle, /compilerCommit/);
+  f.seal('ios', f.ios);
+  f.seal('android', f.android);
+  assert.throws(() => packageSdk({...f, baseUrl: pathToFileURL(f.out + '/').href, expectedPins: {hostCommit:'e'.repeat(40)}}), /hostCommit/);
+});
+
+test('release promotion resumes an interrupted draft and never modifies published assets', async t => {
+  const f = fixture(t);
+  const tag = 'mobile-sdk-' + [f.pins.sourceCommit, f.pins.hostCommit, f.pins.compilerCommit].join('-');
+  const baseUrl = 'https://github.com/owner/repo/releases/download/' + tag + '/';
+  const lock = packageSdk({...f, baseUrl});
+  const bin = join(f.dir, 'bin');
+  mkdirSync(bin);
+  const uploaded = join(f.dir, 'remote');
+  mkdirSync(uploaded);
+  const script = `#!/usr/bin/env node
+const fs = require('node:fs'), p = require('node:path');
+const [,cmd,tag,...args] = process.argv.slice(2);
+const root = process.env.TEST_RELEASE, assets = p.join(root,'remote'), state = p.join(root,'state.json');
+const read = () => JSON.parse(fs.readFileSync(state));
+const save = s => fs.writeFileSync(state, JSON.stringify(s));
+switch (cmd) {
+ case 'create': save({isDraft:true,body:args[args.indexOf('--notes')+1]}); break;
+ case 'view': if(!fs.existsSync(state)) process.exit(1);
+   console.log(JSON.stringify({...read(),assets:fs.readdirSync(assets).map(name=>({name,state:'uploaded'}))})); break;
+ case 'upload':
+   for (const src of args) {
+     const dest=p.join(assets,p.basename(src));
+     if (fs.existsSync(dest)) process.exit(18);
+     fs.copyFileSync(src,dest);
+     if (!fs.existsSync(p.join(root,'interrupt'))) {fs.writeFileSync(p.join(root,'interrupt'),'1');process.exit(17);}
+   }
+   break;
+ case 'download': for (const name of fs.readdirSync(assets)) fs.copyFileSync(p.join(assets,name),p.join(args[args.indexOf('--dir')+1],name)); break;
+ case 'edit': save({...read(),isDraft:false}); break;
+ default: process.exit(2);
+}
+`;
+  writeFileSync(join(bin, 'gh'), script, {mode:0o755});
+  const program = fileURLToPath(new URL('../lib/mobile-publish.mjs', import.meta.url));
+  const env = {...process.env, TEST_RELEASE:f.dir, PATH:bin+':'+process.env.PATH, GITHUB_SERVER_URL:'https://github.com', GITHUB_REPOSITORY:'owner/repo'};
+  const publish = () => execFileSync(process.execPath, [program,f.out,tag,'42', f.pins.sourceCommit,f.pins.hostCommit,f.pins.compilerCommit], {env,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+  assert.throws(publish);
+  assert.equal(JSON.parse(readFileSync(join(f.dir,'state.json'))).isDraft, true);
+  assert.equal(publish(), lock.manifestSha256);
+  assert.equal(JSON.parse(readFileSync(join(f.dir,'state.json'))).isDraft, false);
+  assert.equal(publish(), lock.manifestSha256);
+  writeFileSync(join(uploaded,'nyora-engine.aar'), 'damaged');
+  assert.throws(publish);
+  assert.equal(readFileSync(join(uploaded,'nyora-engine.aar'),'utf8'), 'damaged');
 });

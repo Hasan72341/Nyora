@@ -96,8 +96,8 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.bundle.outputs.tag }}
-      manifest_sha256: ${{ steps.bundle.outputs.manifest_sha256 }}
-    permissions: { contents: write }
+      manifest_sha256: ${{ steps.promote.outputs.sha || steps.bundle.outputs.manifest_sha256 }}
+    permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ needs.pins.outputs.compiler }}" }
@@ -112,26 +112,23 @@ jobs:
           COMPILER: ${{ needs.pins.outputs.compiler }}
         run: |
           tag="mobile-sdk-${SOURCE}-${HOST}-${COMPILER}"
-          node nyora-engine/bin/nyora-engine.mjs mobile package --android native/nyora-engine.aar --ios native/NyoraEngine.xcframework.zip --out release --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/"
+          node nyora-engine/bin/nyora-engine.mjs mobile package --source-commit "$SOURCE" --host-commit "$HOST" --compiler-commit "$COMPILER" --android native/nyora-engine.aar --ios native/NyoraEngine.xcframework.zip --out release --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "manifest_sha256=$(jq -r .manifestSha256 release/engine-sdk.lock.json)" >> "$GITHUB_OUTPUT"
           jq --arg url "file://$PWD/release/manifest.json" '.manifestUrl=$url' release/engine-sdk.lock.json > local-sdk.lock.json
           node nyora-engine/bin/nyora-engine.mjs mobile resolve --lock local-sdk.lock.json --vendor "$RUNNER_TEMP/vendor"
-      - uses: actions/upload-artifact@v4
+      - id: candidate
+        uses: actions/upload-artifact@v4
         with: { name: mobile-engine-sdk, path: release, if-no-files-found: error }
-      - if: inputs.publish
+      - id: promote
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.bundle.outputs.tag }}
+          ASSET_ID: ${{ steps.candidate.outputs.artifact-id }}
+          SOURCE: ${{ needs.pins.outputs.source }}
+          HOST: ${{ needs.pins.outputs.host }}
           COMPILER: ${{ needs.pins.outputs.compiler }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            mkdir existing
-            gh release download "$TAG" -D existing
-            diff -rq release existing
-          else
-            gh release create "$TAG" --draft --target "$COMPILER" --title "Nyora mobile engine SDK" --notes "Pinned Android and Kotlin/Native engines with release manifest." release/*
-          fi
-          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
-            gh release edit "$TAG" --draft=false
-          fi
+          sha=$(node nyora-engine/lib/mobile-publish.mjs release "$TAG" "$ASSET_ID" "$SOURCE" "$HOST" "$COMPILER")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"

@@ -44,7 +44,7 @@ env:
 jobs:
   mobile-sdk:
     uses: ./.github/workflows/mobile-engine-sdk.yml
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read }
     with:
       source_ref: ${{ github.event.inputs.engine_ref == 'origin/main' && 'main' || github.event.inputs.engine_ref || github.event.client_payload.sha || github.event.client_payload.ref || 'main' }}
       host_ref: ${{ inputs.sdk_host_ref || 'feat/desktop-parity' }}

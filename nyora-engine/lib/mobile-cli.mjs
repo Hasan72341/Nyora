@@ -19,7 +19,8 @@ export async function mobileCli(opts) {
   const out = resolve(opts.out);
   if (command === 'package') {
     if (!opts['base-url']) throw Error('mobile package requires --base-url ending in /');
-    const lock = packageSdk({ android: resolve(opts.android), ios: resolve(opts.ios), out, baseUrl: opts['base-url'] });
+    const lock = packageSdk({ android: resolve(opts.android), ios: resolve(opts.ios), out, baseUrl: opts['base-url'],
+      expectedPins: { sourceCommit: opts['source-commit'], hostCommit: opts['host-commit'], compilerCommit: opts['compiler-commit'] } });
     console.log(JSON.stringify(lock));
     return;
   }

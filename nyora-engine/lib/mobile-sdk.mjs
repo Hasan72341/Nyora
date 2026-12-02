@@ -5,6 +5,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
+const compilerRoot = fileURLToPath(new URL('../../', import.meta.url));
+const compilerRevision = () => execFileSync('git', ['rev-parse','HEAD'], {cwd: compilerRoot, encoding: 'utf8'}).trim();
 const archiveTool = fileURLToPath(new URL('../mobile/archives.py', import.meta.url));
 const requirements = JSON.parse(readFileSync(new URL('../mobile/runtime.json', import.meta.url)));
 const names = { android: 'nyora-engine.aar', ios: 'NyoraEngine.xcframework.zip' };
@@ -45,12 +47,18 @@ export function sealArtifact({ platform, file, pins }) {
 export function archiveFramework(dir, file) {
   execFileSync('python3', [archiveTool, 'pack', dir, file]);
 }
+export function assertReleasePins(provenance, expected) {
+  validatePins(provenance);
+  for (const [field, value] of Object.entries(expected)) {
+    if (value !== undefined && provenance[field] !== value) throw Error('Release provenance mismatch for ' + field);
+  }
+}
 function immutableWrite(path, bytes) {
   if (existsSync(path)) {
     if (sha256(readFileSync(path)) !== sha256(bytes)) throw Error('Immutable release file already exists: ' + path);
   } else writeFileSync(path, bytes, { flag: 'wx' });
 }
-export function packageSdk({ android, ios, out, baseUrl }) {
+export function packageSdk({ android, ios, out, baseUrl, expectedPins = {} }) {
   const artifacts = {};
   let provenance;
   for (const [platform, file] of Object.entries({ android, ios })) {
@@ -61,6 +69,8 @@ export function packageSdk({ android, ios, out, baseUrl }) {
     artifacts[platform] = artifact(platform, file);
     if (stamp.platform !== platform || !isDeepStrictEqual(artifacts[platform], stamp.artifact)) throw Error('Invalid ' + platform + ' build receipt');
   }
+  assertReleasePins(provenance, { ...expectedPins, compilerCommit: compilerRevision() });
+  if (expectedPins.compilerCommit && expectedPins.compilerCommit !== provenance.compilerCommit) throw Error('Requested compilerCommit mismatch');
   const manifest = { schemaVersion: 1, apiVersion: 1, provenance, ...requirements, artifacts };
   const manifestBytes = json(manifest);
   const lock = { schemaVersion: 1, manifestUrl: new URL('manifest.json', baseUrl).href, manifestSha256: sha256(manifestBytes) };
