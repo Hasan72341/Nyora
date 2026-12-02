@@ -10,6 +10,22 @@ val host = file(providers.gradleProperty("host").get())
 val data = host.resolve("data")
 val runtime = JsonSlurper().parse(file("../runtime.json")) as Map<*, *>
 val generatedAssets = layout.buildDirectory.dir("generated/source-assets")
+val generatedSources = layout.buildDirectory.dir("generated/mobile-engine-kotlin")
+val syncEngineSources by tasks.registering(Sync::class) {
+    from(data.resolve("engine"))
+    from(data.resolve("src/main/kotlin")) { exclude("app/nyora/data/runtime/**") }
+    from(host.resolve("src/engineMain/kotlin"))
+    from(host.resolve("src/engineJvm/kotlin"))
+    // Android provides org.json. Its Kotlin/Native replacement exports Objective-C symbols.
+    from(host.resolve("src/compatMain/kotlin")) { exclude("app/nyora/compat/json/**") }
+    into(generatedSources)
+    doLast {
+        val staged = generatedSources.get().asFile
+        check(staged.resolve("com/nyora/ios/engine/DataDrivenEngine.kt").isFile)
+        check(!staged.resolve("app/nyora/compat/json/OrgJson.kt").exists())
+        check(!staged.resolve("app/nyora/data/runtime").exists())
+    }
+}
 val bundleCatalogue by tasks.registering(Sync::class) {
     from(data.resolve("catalogue.json"), data.resolve("blocked-sources.json"))
     into(generatedAssets.map { it.dir("nyora") })
@@ -27,14 +43,12 @@ android {
 }
 kotlin {
     jvmToolchain(17)
-    sourceSets.named("main") {
-        kotlin.srcDirs(data.resolve("engine"), data.resolve("src/main/kotlin"),
-            host.resolve("src/engineMain/kotlin"), host.resolve("src/engineJvm/kotlin"), host.resolve("src/compatMain/kotlin"))
-        // Android provides org.json. This Kotlin/Native reimplementation carries Objective-C export annotations.
-        kotlin.exclude("app/nyora/data/runtime/**", "app/nyora/compat/json/**")
-    }
+    sourceSets.named("main") { kotlin.srcDir(generatedSources.get().asFile) }
 }
-tasks.named("preBuild") { dependsOn(bundleCatalogue) }
+tasks.named("preBuild") { dependsOn(bundleCatalogue, syncEngineSources) }
+tasks.matching { it.name.startsWith("compile") && it.name.contains("Kotlin") }.configureEach {
+    dependsOn(syncEngineSources)
+}
 dependencies {
     for (coordinate in runtime["androidDependencies"] as List<*>) api(coordinate.toString())
     coreLibraryDesugaring(runtime["androidDesugaring"].toString())
