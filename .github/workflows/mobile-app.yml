@@ -151,7 +151,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          profile: pixel_7
+          profile: pixel_6
           ram-size: 2048M
           heap-size: 512M
           disk-size: 2048M
