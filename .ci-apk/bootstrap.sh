@@ -43,7 +43,7 @@ set +o pipefail
 yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
 set -o pipefail
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-35;default;x86_64'
-ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" > "$OUT/native-app/emulator-libraries.txt"
+env LD_LIBRARY_PATH="$ANDROID_HOME/emulator/lib64:$ANDROID_HOME/emulator/lib64/qt/lib" ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" > "$OUT/native-app/emulator-libraries.txt"
 if grep 'not found' "$OUT/native-app/emulator-libraries.txt"; then exit 1; fi
 sudo chmod 666 /dev/kvm
 export ANDROID_AVD_HOME="$RUNNER_TEMP/nyora-avd" ANDROID_USER_HOME="$RUNNER_TEMP/nyora-android-user"
