@@ -220,3 +220,21 @@ test('uncommitted runtime declarations cannot be attributed to a committed compi
   const {packageSdk: dirtyPackager} = await import(pathToFileURL(join(checkout, 'nyora-engine/lib/mobile-sdk.mjs')));
   assert.throws(() => dirtyPackager({...f, baseUrl:pathToFileURL(f.out+'/').href}), /uncommitted packaging/i);
 });
+
+test('rejecting valid artifact bytes under a different release tag preserves the installed SDK and app lock', async t => {
+  const f = fixture(t);
+  const old = f.bundle();
+  await installSdk(old, f.vendor);
+  const initial = realpathSync(f.vendor), appLock = join(f.dir, 'app-sdk.lock.json');
+  const previous = JSON.stringify(old);
+  writeFileSync(appLock,previous);
+  const manifest = JSON.parse(readFileSync(join(f.out,'manifest.json')));
+  manifest.provenance.hostCommit='c'.repeat(40);
+  const changed=JSON.stringify(manifest);
+  writeFileSync(join(f.out,'manifest.json'),changed);
+  const {selectAppSdk}=await import('../../nyora-mobile/scripts/resolve.mjs');
+  const tag=['mobile-sdk',f.pins.sourceCommit,f.pins.hostCommit,f.pins.compilerCommit].join('-');
+  await assert.rejects(selectAppSdk({lockPath:appLock,vendor:f.vendor,candidate:f.out,repo:'owner/repo',tag,sha:sha256(changed)}),/provenance|mismatch/i);
+  assert.equal(realpathSync(f.vendor),initial);
+  assert.equal(readFileSync(appLock,'utf8'),previous);
+});
