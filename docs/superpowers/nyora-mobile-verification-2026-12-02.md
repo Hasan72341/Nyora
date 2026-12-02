@@ -38,11 +38,11 @@ The final native receipts retain compiler `6cc123a`; later test and pipeline com
 
 ## Publication state
 
-The watcher pins source, shared host and compiler, validates overlay freshness, builds both SDK targets, updates one app lock and gates app promotion on both platforms. Failed downstream builds reuse the immutable SDK. The default branch watcher is not activated by the feature PR.
+The watcher pins source, shared host and compiler, validates overlay freshness, builds both SDK targets, updates one app lock and gates app promotion on both platforms. Failed downstream builds reuse the immutable SDK. The implementation was merged on 3 December 2026 IST. See the distribution follow-up for the current operational state.
 
-Merge the [shared-host companion](https://github.com/Nyora-Manga/nyora-shared-datadriven/pull/1) into the watched `feat/desktop-parity` branch before integrating [the compiler/app PR](https://github.com/Hasan72341/Nyora/pull/1). Neither has been merged.
+Merge the [shared-host companion](https://github.com/Nyora-Manga/nyora-shared-datadriven/pull/1) into the watched `feat/desktop-parity` branch before integrating [the compiler/app PR](https://github.com/Hasan72341/Nyora/pull/1). Both PRs are now merged: shared host `997872d` and compiler/app `1eba1ea`.
 
-Signed distribution requires the four Android signing secrets and three Apple signing secrets documented in `nyora-mobile/README.md`. They are currently absent. Unsigned native verification is independent of signing. The iOS device artifact is unsigned and is not an installable IPA or a TestFlight release.
+The baseline artifacts below predate distribution signing. The follow-up provisions a genuine Android upload key and adds an installer-re-signed iOS sideload mode; see `nyora-mobile/README.md`. This baseline iOS device archive remains unsigned and is not a TestFlight release.
 
 ## Review artifacts
 

@@ -6,6 +6,7 @@ on:
       manifest_sha256: { type: string, required: true }
       publish: { type: boolean, default: false }
       unpublished_candidate: { type: boolean, default: false }
+      checks_only: { type: boolean, default: false }
     secrets:
       ANDROID_KEYSTORE_B64: { required: false }
       ANDROID_KEY_ALIAS: { required: false }
@@ -19,6 +20,7 @@ on:
       sdk_tag: { type: string, description: Existing immutable SDK release tag }
       manifest_sha256: { type: string, description: SHA-256 of its published manifest }
       publish: { type: boolean, default: false, description: Publish signed artifacts from the committed SDK lock }
+      checks_only: { type: boolean, default: false, description: 'Run behaviour, compiler and type checks without native builds' }
   push:
     branches: [main]
     paths: ['nyora-mobile/**', 'package*.json', '.github/actions/prepare-mobile/**', '.github/workflows/mobile-app.yml']
@@ -33,11 +35,20 @@ jobs:
   behaviour:
     outputs:
       signing_ready: ${{ steps.distribution.outputs.ready || 'false' }}
+      android_signing_ready: ${{ steps.distribution.outputs.android_ready || 'false' }}
+      ios_signing_ready: ${{ steps.distribution.outputs.ios_ready || 'false' }}
+      ios_distribution: ${{ steps.distribution.outputs.ios_distribution }}
+      build_number: ${{ steps.version.outputs.build_number }}
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.23.2', cache: npm }
+      - id: version
+        run: echo "build_number=$(($(date +%s) - 1700000000))" >> "$GITHUB_OUTPUT"
       - name: Check distribution signing inputs
         id: distribution
-        if: inputs.publish && github.ref_name == github.event.repository.default_branch
+        if: github.ref_name == github.event.repository.default_branch
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
@@ -46,28 +57,19 @@ jobs:
           APPLE_P12_B64: ${{ secrets.APPLE_P12_B64 != '' }}
           APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD != '' }}
           APPLE_PROFILE_B64: ${{ secrets.APPLE_PROFILE_B64 != '' }}
-        run: |
-          missing=()
-          for name in ANDROID_KEYSTORE_B64 ANDROID_KEY_ALIAS ANDROID_STORE_PASSWORD ANDROID_KEY_PASSWORD APPLE_P12_B64 APPLE_P12_PASSWORD APPLE_PROFILE_B64; do
-            if [[ "${!name}" != true ]]; then missing+=("$name"); fi
-          done
-          if (( ${#missing[@]} )); then
-            echo "::warning::Unsigned native verification will run. Distribution needs repository signing inputs: ${missing[*]}"
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22.23.2', cache: npm }
+        run: node nyora-mobile/scripts/distribution.mjs
       - run: npm ci --no-audit --no-fund
       - run: npm test -w nyora-mobile
       - run: npm run typecheck -w nyora-mobile
+      - run: npm --prefix nyora-engine test
   android:
+    if: inputs.checks_only != true
     outputs:
       smoke: ${{ steps.smoke.outcome }}
     needs: behaviour
     runs-on: ubuntu-24.04
+    env:
+      NYORA_BUILD_NUMBER: ${{ needs.behaviour.outputs.build_number }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -80,8 +82,11 @@ jobs:
           sdk-sha: ${{ inputs.manifest_sha256 }}
           candidate: ${{ inputs.unpublished_candidate == true }}
           token: ${{ github.token }}
-      - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
-      - run: cd nyora-mobile/android && ./gradlew :app:assembleRelease
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"'
+      - name: Build APK and Play bundle
+        run: |
+          printf '\norg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g\norg.gradle.workers.max=3\n' >> nyora-mobile/android/gradle.properties
+          cd nyora-mobile/android && ./gradlew :app:assembleRelease :app:bundleRelease
       - run: python3 nyora-mobile/tests/compiled-network.py nyora-mobile/android/app/build/outputs/apk/release/app-release.apk --aapt2 "$ANDROID_HOME/build-tools/37.0.0/aapt2"
       - name: Install emulator runtime library
         run: |
@@ -106,21 +111,30 @@ jobs:
         with: { name: android-reading-smoke, path: nyora-mobile/build/smoke }
       - uses: actions/upload-artifact@v4
         with: { name: verified-app-sdk-lock, path: nyora-mobile/engine-sdk.lock.json, if-no-files-found: error }
-      - if: needs.behaviour.outputs.signing_ready == 'true'
+      - if: needs.behaviour.outputs.android_signing_ready == 'true'
         run: cd nyora-mobile && bash scripts/sign-android.sh
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      - if: needs.behaviour.outputs.signing_ready == 'true'
+      - if: needs.behaviour.outputs.android_signing_ready == 'true'
         uses: actions/upload-artifact@v4
-        with: { name: signed-android, path: nyora-mobile/build/distribution/Nyora.apk, if-no-files-found: error }
+        with:
+          name: signed-android
+          path: |
+            nyora-mobile/build/distribution/Nyora.apk
+            nyora-mobile/build/distribution/Nyora.aab
+          if-no-files-found: error
   ios:
+    if: inputs.checks_only != true
     outputs:
       smoke: ${{ steps.smoke.outcome }}
     needs: behaviour
     runs-on: macos-26
+    env:
+      NYORA_BUILD_NUMBER: ${{ needs.behaviour.outputs.build_number }}
+      NYORA_IOS_DISTRIBUTION: ${{ needs.behaviour.outputs.ios_distribution }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -141,13 +155,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-reading-smoke, path: nyora-mobile/build/smoke }
-      - if: needs.behaviour.outputs.signing_ready == 'true'
+      - if: needs.behaviour.outputs.ios_signing_ready == 'true'
         run: cd nyora-mobile && bash scripts/sign-ios.sh
         env:
           APPLE_P12_B64: ${{ secrets.APPLE_P12_B64 }}
           APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
           APPLE_PROFILE_B64: ${{ secrets.APPLE_PROFILE_B64 }}
-      - if: needs.behaviour.outputs.signing_ready == 'true'
+      - if: needs.behaviour.outputs.ios_signing_ready == 'true'
         uses: actions/upload-artifact@v4
         with: { name: signed-ios, path: nyora-mobile/build/distribution/Nyora.ipa, if-no-files-found: error }
   verification:
@@ -165,7 +179,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
   release:
-    if: needs.behaviour.outputs.signing_ready == 'true'
+    if: inputs.publish && github.ref_name == github.event.repository.default_branch && needs.behaviour.outputs.signing_ready == 'true'
     needs: [behaviour, android, ios, verification]
     runs-on: ubuntu-24.04
     permissions: { contents: write, actions: read }

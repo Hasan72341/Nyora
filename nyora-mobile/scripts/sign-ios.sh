@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Intended for a disposable GitHub macOS runner, after the unsigned device build and simulator smoke.
 set -euo pipefail
+mode=${NYORA_IOS_DISTRIBUTION:-$(node -p 'require("./distribution.json").ios')}
+if [[ "$mode" == sideload ]]; then
+  python3 scripts/package-ios-sideload.py build/device/Build/Products/Release-iphoneos/Nyora.app build/distribution/Nyora.ipa
+  exit 0
+fi
+[[ "$mode" == apple-adhoc ]] || { echo 'Unsupported iOS distribution mode'; exit 1; }
 : "${APPLE_P12_B64:?}" "${APPLE_P12_PASSWORD:?}" "${APPLE_PROFILE_B64:?}" "${RUNNER_TEMP:?}"
 private_dir=$(mktemp -d "$RUNNER_TEMP/nyora-signing.XXXXXX")
 keychain="$private_dir/nyora.keychain-db"

@@ -5,9 +5,9 @@ set -euo pipefail
 lock=nyora-mobile/engine-sdk.lock.json
 sha=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' "$lock")
 tag="mobile-app-$GITHUB_SHA-$sha"
-for file in distribution/Nyora.{apk,ipa}; do unzip -tq "$file" >/dev/null; done
+for file in distribution/Nyora.{apk,aab,ipa}; do unzip -tq "$file" >/dev/null; done
 cp "$lock" distribution/engine-sdk.lock.json
-(cd distribution && sha256sum Nyora.apk Nyora.ipa engine-sdk.lock.json > SHA256SUMS)
+(cd distribution && sha256sum Nyora.apk Nyora.aab Nyora.ipa engine-sdk.lock.json > SHA256SUMS)
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 if ! gh release view "$tag" >/dev/null 2>&1; then
@@ -15,6 +15,8 @@ if ! gh release view "$tag" >/dev/null 2>&1; then
     echo "App commit: $GITHUB_SHA"
     echo "SDK manifest: $sha"
     echo "Original workflow run: $GITHUB_RUN_ID"
+    echo "iOS distribution: $(node -p 'require("./nyora-mobile/distribution.json").ios')"
+    echo 'The sideload iOS variant requires the installer to re-sign it for the device.'
     cat distribution/SHA256SUMS
   } > "$dir/receipt"
   gh release create "$tag" --draft --target "$GITHUB_SHA" --title 'Nyora Mobile' --notes-file "$dir/receipt"
