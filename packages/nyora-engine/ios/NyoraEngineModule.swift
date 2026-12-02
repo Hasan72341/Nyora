@@ -39,6 +39,15 @@ private final class SourceSession: NSObject, NyoraHttpTransport {
         config.httpMaximumConnectionsPerHost = 4
         return URLSession(configuration: config)
     }()
+    func saveVerification(for url: URL) {
+        if let host = url.host?.lowercased() { UserDefaults.standard.set(true, forKey: "Nyora.verifiedHost." + host) }
+    }
+    func useVerificationAgent(_ request: inout URLRequest) {
+        if let host = request.url?.host?.lowercased(),
+           UserDefaults.standard.bool(forKey: "Nyora.verifiedHost." + host) {
+            request.setValue(standardAgent, forHTTPHeaderField: "User-Agent")
+        }
+    }
     func perform(requestJson: String) -> String {
         do {
             let input = try JSONDecoder().decode(HTTPInput.self, from: Data(requestJson.utf8))
@@ -46,6 +55,7 @@ private final class SourceSession: NSObject, NyoraHttpTransport {
             request.httpMethod = input.method
             request.allHTTPHeaderFields = input.headers
             if let body = input.bodyB64 { request.httpBody = Data(base64Encoded: body) }
+            useVerificationAgent(&request)
             let (response, data) = try fetch(request)
             var headers = [String: String]()
             for (key, value) in response.allHeaderFields { headers[String(describing: key)] = String(describing: value) }
@@ -53,7 +63,9 @@ private final class SourceSession: NSObject, NyoraHttpTransport {
                                     contentType: response.value(forHTTPHeaderField: "Content-Type"), finalUrl: response.url?.absoluteString)
             return String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
         } catch {
-            return #"{"status":0,"headers":{},"bodyB64":""}"#
+            let failure = HTTPOutput(status: 0, headers: [:], bodyB64: Data(error.localizedDescription.utf8).base64EncodedString(),
+                                     contentType: "text/plain; charset=utf-8", finalUrl: nil)
+            return (try? String(decoding: JSONEncoder().encode(failure), as: UTF8.self)) ?? #"{"status":0,"headers":{},"bodyB64":""}"#
         }
     }
     private final class ResultBox: @unchecked Sendable {
@@ -107,6 +119,7 @@ private enum DeviceEngine {
         for (key, value) in defaults.merging(headers, uniquingKeysWith: { _, page in page }) {
             req.setValue(value, forHTTPHeaderField: key)
         }
+        SourceSession.shared.useVerificationAgent(&req)
         let (response, data) = try SourceSession.shared.fetch(req)
         guard (200..<300).contains(response.statusCode), response.mimeType?.lowercased().hasPrefix("image/") == true else {
             throw Failure("Image unavailable (HTTP \(response.statusCode))")
@@ -158,6 +171,8 @@ private enum DeviceEngine {
     @objc private func done() {
         web.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
             for cookie in cookies { HTTPCookieStorage.shared.setCookie(cookie) }
+            SourceSession.shared.saveVerification(for: self.url)
+            if let final = self.web.url { SourceSession.shared.saveVerification(for: final) }
             self.finish(.success(()))
         }
     }

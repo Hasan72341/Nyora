@@ -3,6 +3,8 @@ on:
   workflow_call:
     inputs:
       source_ref: { type: string, required: true }
+      host_ref: { type: string, default: 'feat/desktop-parity' }
+      compiler_ref: { type: string, default: '' }
       publish: { type: boolean, default: false }
     outputs:
       tag:
@@ -12,16 +14,26 @@ on:
     secrets:
       HELPER_DEPLOY_KEY: { required: true }
 
-env:
-  HOST_COMMIT: 0cdaabbf25e4b02c5334da51e2c83298b99e3eb2
 
 jobs:
   pins:
     runs-on: ubuntu-24.04
     outputs:
       source: ${{ steps.pin.outputs.source }}
+      host: ${{ steps.pin.outputs.host }}
+      compiler: ${{ steps.pin.outputs.compiler }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.compiler_ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyora-Manga/nyora-shared-datadriven
+          ref: ${{ inputs.host_ref }}
+          path: host
+          ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Nyora-Manga/nyora-data-driven
@@ -29,7 +41,12 @@ jobs:
           path: data
           persist-credentials: false
       - id: pin
-        run: echo "source=$(git -C data rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          {
+            echo "source=$(git -C data rev-parse HEAD)"
+            echo "host=$(git -C host rev-parse HEAD)"
+            echo "compiler=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node --test nyora-engine/tests/mobile-sdk.test.mjs
@@ -48,11 +65,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
+        with: { ref: "${{ needs.pins.outputs.compiler }}", persist-credentials: false }
       - uses: actions/checkout@v4
         with:
           repository: Nyora-Manga/nyora-shared-datadriven
-          ref: ${{ env.HOST_COMMIT }}
+          ref: ${{ needs.pins.outputs.host }}
           path: nyora-shared-datadriven
           ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
           persist-credentials: false
@@ -83,6 +100,7 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ needs.pins.outputs.compiler }}" }
       - uses: actions/download-artifact@v4
         with: { pattern: mobile-engine-*, path: native, merge-multiple: true }
       - uses: actions/setup-node@v4
@@ -90,8 +108,10 @@ jobs:
       - id: bundle
         env:
           SOURCE: ${{ needs.pins.outputs.source }}
+          HOST: ${{ needs.pins.outputs.host }}
+          COMPILER: ${{ needs.pins.outputs.compiler }}
         run: |
-          tag="mobile-sdk-${SOURCE}-${GITHUB_SHA}"
+          tag="mobile-sdk-${SOURCE}-${HOST}-${COMPILER}"
           node nyora-engine/bin/nyora-engine.mjs mobile package --android native/nyora-engine.aar --ios native/NyoraEngine.xcframework.zip --out release --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "manifest_sha256=$(jq -r .manifestSha256 release/engine-sdk.lock.json)" >> "$GITHUB_OUTPUT"
@@ -103,13 +123,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.bundle.outputs.tag }}
+          COMPILER: ${{ needs.pins.outputs.compiler }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             mkdir existing
             gh release download "$TAG" -D existing
             diff -rq release existing
           else
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Nyora mobile engine SDK" --notes "Pinned Android and Kotlin/Native engines with release manifest." release/*
+            gh release create "$TAG" --draft --target "$COMPILER" --title "Nyora mobile engine SDK" --notes "Pinned Android and Kotlin/Native engines with release manifest." release/*
           fi
           if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]; then
             gh release edit "$TAG" --draft=false

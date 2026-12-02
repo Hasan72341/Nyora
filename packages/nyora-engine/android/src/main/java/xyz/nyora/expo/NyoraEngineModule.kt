@@ -48,7 +48,12 @@ class NyoraEngineModule : Module() {
                             web.settings.allowContentAccess = false
                             web.webViewClient = WebViewClient()
                             val dialog = AlertDialog.Builder(activity).setTitle("Source verification").setView(web)
-                                .setPositiveButton("Done") { _, _ -> CookieManager.getInstance().flush(); promise.resolve(null) }
+                                .setPositiveButton("Done") { _, _ ->
+                                    CookieManager.getInstance().flush()
+                                    engine.saveVerification(url)
+                                    web.url?.let(engine::saveVerification)
+                                    promise.resolve(null)
+                                }
                                 .setNegativeButton("Cancel") { _, _ -> promise.reject("CANCELLED", "Verification cancelled", null) }
                                 .setOnCancelListener { promise.reject("CANCELLED", "Verification cancelled", null) }.create()
                             dialog.setOnDismissListener { web.stopLoading(); web.destroy() }

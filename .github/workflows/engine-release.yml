@@ -22,6 +22,11 @@ on:
         description: "Publish the complete versioned mobile SDK release"
         type: boolean
         default: false
+      sdk_host_ref:
+        description: "Shared engine revision for the mobile SDK"
+        default: "feat/desktop-parity"
+      sdk_compiler_ref:
+        description: "Optional immutable compiler revision for the source watcher"
       native_ios:
         description: "Also build NyoraEngine.xcframework with Kotlin/Native (macOS runner)"
         type: boolean
@@ -42,6 +47,8 @@ jobs:
     permissions: { contents: write }
     with:
       source_ref: ${{ github.event.inputs.engine_ref == 'origin/main' && 'main' || github.event.inputs.engine_ref || github.event.client_payload.sha || github.event.client_payload.ref || 'main' }}
+      host_ref: ${{ inputs.sdk_host_ref || 'feat/desktop-parity' }}
+      compiler_ref: ${{ inputs.sdk_compiler_ref || github.sha }}
       publish: ${{ github.event_name == 'repository_dispatch' || inputs.publish_sdk == true }}
     secrets:
       HELPER_DEPLOY_KEY: ${{ secrets.HELPER_DEPLOY_KEY }}

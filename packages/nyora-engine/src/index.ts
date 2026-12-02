@@ -27,8 +27,10 @@ type NativeEngine = {
   verifySource(id: string): Promise<void>;
 };
 export class EngineError extends Error {
-  constructor(public readonly code: 'ENGINE_UNAVAILABLE' | 'ENGINE_REQUEST_FAILED', message: string) {
+  readonly code: 'ENGINE_UNAVAILABLE' | 'ENGINE_REQUEST_FAILED';
+  constructor(code: EngineError['code'], message: string) {
     super(message);
+    this.code = code;
     this.name = 'EngineError';
   }
 }

@@ -21,7 +21,16 @@ import org.json.JSONObject
 class MobileEngine(private val context: Context) {
     private val cookies = CookieManager.getInstance()
     private val userAgent = WebSettings.getDefaultUserAgent(context)
+    private val verified = context.getSharedPreferences("nyora-verified-hosts", Context.MODE_PRIVATE)
+    fun saveVerification(url: String) {
+        Uri.parse(url).host?.lowercase()?.let { verified.edit().putBoolean(it, true).apply() }
+    }
     private val client = OkHttpClient.Builder()
+        .addNetworkInterceptor { chain ->
+            val req = chain.request()
+            val consistent = if (verified.getBoolean(req.url.host, false)) req.newBuilder().header("User-Agent", userAgent).build() else req
+            chain.proceed(consistent)
+        }
         .callTimeout(60, TimeUnit.SECONDS)
         .cookieJar(object : CookieJar {
             override fun saveFromResponse(url: HttpUrl, cookiesToSave: List<Cookie>) {
