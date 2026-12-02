@@ -63,6 +63,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test -w nyora-mobile
       - run: npm run typecheck -w nyora-mobile
+      - run: npm --prefix nyora-engine test
   android:
     outputs:
       smoke: ${{ steps.smoke.outcome }}

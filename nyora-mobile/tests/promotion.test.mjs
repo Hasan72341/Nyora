@@ -31,10 +31,13 @@ test('a published SDK with an unpromoted app retries only the app and an active 
     appRelease: {
       tagName: appTag,
       isDraft: false,
-      assets: ['Nyora.apk', 'Nyora.ipa', 'engine-sdk.lock.json', 'SHA256SUMS'].map((name) => ({ name })),
+      assets: ['Nyora.apk', 'Nyora.aab', 'Nyora.ipa', 'engine-sdk.lock.json', 'SHA256SUMS'].map((name) => ({ name })),
     },
   };
   assert.equal(nextBuild(good), 'done');
+  assert.equal(nextBuild({ ...good, appRelease: { ...good.appRelease,
+    assets: good.appRelease.assets.filter(({ name }) => name !== 'Nyora.aab'),
+  } }), 'app');
   assert.equal(nextBuild({ ...good, appCommit: '7'.repeat(40) }), 'app');
   assert.equal(nextBuild({ ...good, appRelease: { ...good.appRelease, isDraft: true } }), 'app');
   assert.equal(nextBuild({ ...state, publishedSdk: false }), 'sdk');

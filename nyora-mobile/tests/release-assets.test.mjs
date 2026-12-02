@@ -10,6 +10,7 @@ const commit = '1'.repeat(40),
   sha = 'a'.repeat(64);
 const original = {
   'Nyora.apk': 'signed apk 1',
+  'Nyora.aab': 'signed play bundle 1',
   'Nyora.ipa': 'signed ipa 1',
   'engine-sdk.lock.json': '{"manifestSha256":"' + sha + '"}',
 };
