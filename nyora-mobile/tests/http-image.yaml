@@ -1,6 +1,16 @@
 appId: xyz.nyora.reader.mobile
 ---
-- launchApp
+# Android must start with VIEW. A link sent during a launcher start can precede the JS listener.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - stopApp
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp
 - openLink: nyora-mobile://http-image-probe
 - runFlow:
     when:
