@@ -73,6 +73,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - name: Reserve disk space for the Android build and emulator
+        run: |
+          df -h "$RUNNER_TEMP"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h "$RUNNER_TEMP"
       - uses: actions/setup-java@v4
         with: { distribution: zulu, java-version: '17' }
       - uses: ./.github/actions/prepare-mobile
@@ -102,6 +107,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
+          disk-size: 2048M
           disable-animations: true
           script: |
             adb install nyora-mobile/android/app/build/outputs/apk/release/app-release.apk
