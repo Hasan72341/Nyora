@@ -64,7 +64,7 @@ export function TitleDetails({manga,open}:{manga:Title;open:Open}) {
     {result.error && <Problem message={result.error} retry={result.retry}/>}
     {details && details.chapters.length>12 && <Field placeholder="Find a chapter" value={filter} change={setFilter}/>}
     {!!status && <Words kind="small">{status}</Words>}</View>}
-    ListEmptyComponent={details?<Words>No chapters found.</Words>:null}
+    ListEmptyComponent={details?<Words>No chapters found.</Words>:undefined}
     renderItem={({item,index})=>{
       if (!item.url) return <Row title={item.title} sub="Reading link unavailable"/>;
       const ref={manga:title,chapter:item}, saved=store.get('download',store.chapterId(ref)), progress=store.get('history',store.chapterId(ref));

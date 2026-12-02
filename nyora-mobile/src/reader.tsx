@@ -1,5 +1,5 @@
-import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {FlatList,Image,Pressable,View,useWindowDimensions,type ViewToken} from 'react-native';
+import React,{useEffect,useRef,useState} from 'react';
+import {FlatList,Image,Pressable,View,useWindowDimensions} from 'react-native';
 import {store} from './device';
 import {openChapter,readPage,type ChapterPages} from './media';
 import {hydrateWindow,type ChapterRef,type Mode} from './reading';
@@ -24,7 +24,7 @@ function Pages({chapter,pages,initial,back}:{chapter:ChapterRef;pages:ChapterPag
   const webtoon=mode==='Webtoon', total=pages.total;
   const indices=React.useMemo(()=>Array.from({length:total},(_,i)=>i),[total]);
   const viewability=useRef({itemVisiblePercentThreshold:1,minimumViewTime:75}).current;
-  const onViewable=useRef(({viewableItems}:{viewableItems:ViewToken<number>[]})=>{
+  const onViewable=useRef(({viewableItems}:{viewableItems:{index:number|null;isViewable:boolean}[]})=>{
     const first=viewableItems.find(item=>item.isViewable);
     if(first?.index!=null && current.current!==first.index){current.current=first.index;setIndex(first.index);}
   }).current;
@@ -81,7 +81,7 @@ function Pages({chapter,pages,initial,back}:{chapter:ChapterRef;pages:ChapterPag
           onError={()=>{if(current.current===n)setError('This page could not be displayed.');}}/>:n===index && !error?<Loading label={'Page '+(n+1)}/>:null}</Pressable>}/>
     {!!error && <View style={{position:'absolute',top:12,left:14,right:14}}><Problem message={error} retry={()=>{setError('');setAttempt(n=>n+1);}}/></View>}</View>
     {chrome && <View style={{gap:6,padding:8,borderTopWidth:1,borderColor:t.line,backgroundColor:t.canvas}}>
-      <View style={[s.inline,{justifyContent:'space-between'}]}><Button label="Previous" disabled={index===0} onPress={()=>jump(index-1)}/><Words kind="label">{index+1} / {total}</Words><Button label="Next" id="next-page" disabled={index+1===total} onPress={()=>jump(index+1)}/></View>
+      <View style={[s.inline,{justifyContent:'space-between'}]}><Button label="Previous" disabled={index===0} onPress={()=>jump(index-1)}/><View testID={displayed===index?'reader-loaded':undefined} collapsable={false}><Words kind="label">{index+1} / {total}</Words></View><Button label="Next" id="next-page" disabled={index+1===total} onPress={()=>jump(index+1)}/></View>
       <View style={[s.wrap,{justifyContent:'center'}]}>{(['LTR','RTL','Webtoon'] as const).map(v=><Button key={v} label={v} selected={v===mode} onPress={()=>changeMode(v)}/>)}<Button label={marked?'Bookmarked':'Bookmark'} selected={marked} onPress={()=>store.bookmark(chapter,index)}/></View></View>}
   </View>;
 }
