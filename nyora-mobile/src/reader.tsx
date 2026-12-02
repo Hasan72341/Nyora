@@ -71,7 +71,7 @@ function Pages({
   const indices = React.useMemo(() => Array.from({ length: total }, (_, i) => i), [total]);
   const viewability = useRef({ itemVisiblePercentThreshold: 1, minimumViewTime: 75 }).current;
   const onViewable = useRef(
-    ({ viewableItems }: { viewableItems: { index: number | null; isViewable: boolean }[] }) => {
+    ({ viewableItems }: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
       const first = viewableItems.find((item) => item.isViewable);
       if (first?.index != null && current.current !== first.index) {
         current.current = first.index;

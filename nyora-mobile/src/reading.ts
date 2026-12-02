@@ -64,5 +64,5 @@ export async function hydrateWindow(
 export function progressAt(index: number, total: number) {
   if (total <= 0) return null;
   const page = Math.min(Math.max(0, Math.floor(index)), total - 1);
-  return { page, total, percent: (100 * (page + 1)) / total };
+  return { page, total, percent: (page + 1) / total };
 }

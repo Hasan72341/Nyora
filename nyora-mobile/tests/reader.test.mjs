@@ -45,8 +45,8 @@ test('moving or closing reader cancels the rest of its pending lookahead', async
   assert.deepEqual(loaded, [0]);
 });
 test('reopening an earlier page records reread progress and clamps a shortened chapter', () => {
-  assert.deepEqual(progressAt(3, 10), { page: 3, total: 10, percent: 40 });
-  assert.deepEqual(progressAt(100, 5), { page: 4, total: 5, percent: 100 });
+  assert.deepEqual(progressAt(3, 10), { page: 3, total: 10, percent: 0.4 });
+  assert.deepEqual(progressAt(100, 5), { page: 4, total: 5, percent: 1 });
   assert.deepEqual(progressAt(0, 0), null);
 });
 test('language and adult settings constrain even pinned sources', () => {
