@@ -30,12 +30,15 @@ export async function mobileCli(opts) {
   let file;
   if (platform === 'android') {
     const project = join(root, 'nyora-engine/mobile/android');
-    await run(join(host, 'gradlew'), ['-p',project,'-Phost=' + host,'assembleRelease'], { cwd: host, capture: false });
+    await run(join(host, 'gradlew'), ['-p',project,'-Phost=' + host,'testReleaseUnitTest','assembleRelease'], { cwd: host, capture: false });
     file = join(out, 'nyora-engine.aar');
     copyFileSync(join(project, 'build/outputs/aar/nyora-mobile-engine-release.aar'), file);
   } else {
     const workspace = dirname(host);
     if (!host.endsWith('/nyora-shared-datadriven')) throw Error('iOS compiler expects a checkout named nyora-shared-datadriven');
+    const testBinary = join(out, 'source-profile-test');
+    await run('xcrun', ['swiftc', join(root, 'packages/nyora-engine/ios/SourceProfile.swift'), join(root, 'nyora-engine/mobile/apple-test/main.swift'), '-o', testBinary], { capture: false });
+    await run(testBinary, [], { capture: false });
     await buildIos({ workspace, jdk: resolveJdk(workspace, opts.jdk), quiet: false, log, engine: { git: { commit: pins.sourceCommit } } }, { native: true, outDir: out });
     file = join(out, 'NyoraEngine.xcframework.zip');
     archiveFramework(join(out, 'NyoraEngine.xcframework'), file);

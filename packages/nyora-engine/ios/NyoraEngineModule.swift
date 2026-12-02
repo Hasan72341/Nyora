@@ -116,17 +116,18 @@ private enum DeviceEngine {
         guard let defaults = result.headers else { throw Failure(result.error ?? "Missing source headers") }
         var req = URLRequest(url: try httpURL(url))
         req.setValue(standardAgent, forHTTPHeaderField: "User-Agent")
-        for (key, value) in defaults.merging(headers, uniquingKeysWith: { _, page in page }) {
+        let image = try PageImage(headers: defaults.merging(headers, uniquingKeysWith: { _, page in page }))
+        for (key, value) in image.headers {
             req.setValue(value, forHTTPHeaderField: key)
         }
         SourceSession.shared.useVerificationAgent(&req)
         let (response, data) = try SourceSession.shared.fetch(req)
-        guard (200..<300).contains(response.statusCode), response.mimeType?.lowercased().hasPrefix("image/") == true else {
+        guard (200..<300).contains(response.statusCode) else {
             throw Failure("Image unavailable (HTTP \(response.statusCode))")
         }
         let file = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil,
                                                create: true).appendingPathComponent("nyora-" + UUID().uuidString + ".image")
-        try data.write(to: file, options: .atomic)
+        try image.decode(data, contentType: response.mimeType).write(to: file, options: .atomic)
         return file.absoluteString
     }
     private struct Source: Decodable { let id, domain: String }
@@ -139,7 +140,8 @@ private enum DeviceEngine {
     }
 }
 
-@MainActor private final class VerificationWindow: UIViewController {
+@MainActor private final class VerificationWindow: UIViewController, WKNavigationDelegate {
+    private var visitedHosts = Set<String>()
     private let web = WKWebView()
     private let url: URL
     private var completion: ((Result<Void, Error>) -> Void)?
@@ -154,6 +156,8 @@ private enum DeviceEngine {
         super.viewDidLoad()
         title = "Source verification"
         web.customUserAgent = standardAgent
+        web.navigationDelegate = self
+        if let host = url.host?.lowercased() { visitedHosts.insert(host) }
         navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancel))
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(done))
         let store = web.configuration.websiteDataStore.httpCookieStore
@@ -161,6 +165,9 @@ private enum DeviceEngine {
             for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] { await store.setCookie(cookie) }
             web.load(URLRequest(url: url))
         }
+    }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if let host = webView.url?.host?.lowercased() { visitedHosts.insert(host) }
     }
     private func finish(_ result: Result<Void, Error>) {
         guard let completion else { return }
@@ -170,7 +177,7 @@ private enum DeviceEngine {
     @objc private func cancel() { finish(.failure(Failure("Verification cancelled"))) }
     @objc private func done() {
         web.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
-            for cookie in cookies { HTTPCookieStorage.shared.setCookie(cookie) }
+            for cookie in verificationCookies(cookies, hosts: self.visitedHosts) { HTTPCookieStorage.shared.setCookie(cookie) }
             SourceSession.shared.saveVerification(for: self.url)
             if let final = self.web.url { SourceSession.shared.saveVerification(for: final) }
             self.finish(.success(()))

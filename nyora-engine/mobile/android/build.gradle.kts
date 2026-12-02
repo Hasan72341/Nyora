@@ -50,6 +50,7 @@ tasks.matching { it.name.startsWith("compile") && it.name.contains("Kotlin") }.c
     dependsOn(syncEngineSources)
 }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     for (coordinate in runtime["androidDependencies"] as List<*>) api(coordinate.toString())
     coreLibraryDesugaring(runtime["androidDesugaring"].toString())
 }

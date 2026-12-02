@@ -67,14 +67,15 @@ class MobileEngine(private val context: Context) {
     fun downloadImage(id: String, url: String, headers: Map<String, String>): String {
         val source = requireNotNull(catalogue.find(id)) { "Unknown source: $id" }
         val builder = Request.Builder().url(url).header("User-Agent", userAgent)
-        (source.imageHeaders + headers).forEach { (k,v) -> builder.header(k,v) }
+        val image = PageImage(source.imageHeaders + headers)
+        image.outbound.forEach { (k,v) -> builder.header(k,v) }
         return client.newCall(builder.build()).execute().use { response ->
-            check(response.isSuccessful && response.header("Content-Type").orEmpty().substringBefore('/').equals("image", true)) {
+            check(response.isSuccessful && image.accepts(response.header("Content-Type"))) {
                 "Image unavailable (HTTP ${response.code})"
             }
             val file = File.createTempFile("nyora-", ".image", context.cacheDir)
             try {
-                file.outputStream().use { out -> response.body.byteStream().use { it.copyTo(out) } }
+                file.outputStream().use { out -> response.body.byteStream().use { image.write(it, out) } }
                 Uri.fromFile(file).toString()
             } catch (e: Throwable) { file.delete(); throw e }
         }
