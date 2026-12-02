@@ -140,3 +140,47 @@ update with `is_rereading`. Client ids and secrets stay in each client. `sync ge
 `electron/tracker-contract.cjs` (desktop); `sync check` fails while a copy is stale or a tracker
 source still inlines an AniList query, an AniList/MAL endpoint or a MAL fields list. Unset AniList
 variables are left out of the request rather than sent as null, so the argument stays absent.
+
+## Mobile SDK
+
+The mobile compiler takes one clean shared-host checkout with its selected `data/` checkout and records their exact Git revisions, the compiler revision, and SHA-256 digests of `catalogue.json`, `blocked-sources.json`, and `patches.json`. Android compiles the source tree directly with the shared helper-protocol dispatcher and an Android networking adapter. iOS uses the shared host's Kotlin/Native XCFramework, JVM parity tests, and simulator fixture replay. The iOS compiler requires the host directory name `nyora-shared-datadriven`.
+
+Run the platform jobs on their GitHub runners, using JDK 17, Android SDK 36 for Android, and Xcode with an arm64 simulator for iOS.
+
+```sh
+node nyora-engine/bin/nyora-engine.mjs mobile build android --host "$PWD/nyora-shared-datadriven" --out "$RUNNER_TEMP/android-sdk"
+node nyora-engine/bin/nyora-engine.mjs mobile build ios --host "$PWD/nyora-shared-datadriven" --out "$RUNNER_TEMP/ios-sdk" --jdk "$JAVA_HOME"
+node nyora-engine/bin/nyora-engine.mjs mobile package \
+  --android "$RUNNER_TEMP/android-sdk/nyora-engine.aar" \
+  --ios "$RUNNER_TEMP/ios-sdk/NyoraEngine.xcframework.zip" \
+  --base-url "https://github.com/OWNER/REPO/releases/download/$TAG/" --out release
+node nyora-engine/bin/nyora-engine.mjs mobile resolve --lock release/engine-sdk.lock.json
+```
+
+Both platform files require their adjacent build receipts. The packager checks matching provenance and content checksums. The resulting release contains the manifest, both native artifacts, and a portable lock with the manifest URL and SHA-256. CI builds the package, verifies a local installation, and uploads the complete release as `mobile-engine-sdk`. A requested publication creates a draft and makes it public to repository readers after both assets and metadata upload. Existing release assets must match to resume publication.
+
+Apps commit the emitted `engine-sdk.lock.json` and run `mobile resolve` against that lock before Expo prebuild. A local build of the SDK can use a `file://` base URL for integration checks. Reading private GitHub release assets requires a token with repository contents read access through `GH_TOKEN` or `GITHUB_TOKEN`; public releases use unauthenticated HTTPS. Resolution requires Node 22 and Python 3. The installer validates artifact sizes, hashes, archive boundaries, and both XCFramework slices, writes a Maven AAR/POM for Gradle, and switches the `vendor` symlink after staging both platforms. Old installation directories under `.vendor-releases` may be removed when no native build uses them.
+
+On the default branch, `watch-mobile-sdk.yml` checks source main and the shared engine host's `feat/desktop-parity` twice per hour. It dispatches a build when the release for those revisions and the last compiler change is missing. `sources-updated` repository dispatch also starts the pipeline. The existing `HELPER_DEPLOY_KEY` must grant read access to the private shared host. Publication needs repository contents write access. Manual branch validation uses `engine-release.yml` with `sdk_only=true` and `publish_sdk=false`. The `mobile-sdk` reusable workflow outputs the immutable tag and manifest digest for the app build stage.
+
+### Expo integration
+
+Install the workspace package `@nyora/engine`, include `@nyora/engine` in the Expo config plugins list, resolve the lock, and generate the native projects. The package autolinks `NyoraMobileEngine`, registers the resolved local Maven repository and Java desugaring dependencies, and links the XCFramework and build metadata through CocoaPods.
+
+```ts
+import { engine } from '@nyora/engine';
+const { entries: sources } = await engine.catalogue();
+const id = sources[0].id;
+const { entries: titles } = await engine.popular(id);
+if (titles[0]?.url) {
+  const { chapters } = await engine.details(id, titles[0].url);
+  if (chapters[0]?.url) {
+    const { pages } = await engine.pages(id, chapters[0].url, chapters[0].branch);
+    if (pages.length) await engine.downloadImage(id, pages[0].url, pages[0].headers);
+  }
+}
+```
+
+The dispatcher uses canonical `data:...` source IDs. `latest(id,page)`, `popular(id,page)`, and `search(id,query,page)` return `{entries,hasNextPage}` with one-based page numbers. `details` returns `{manga,chapters}`, `pages` returns `{pages}`, and `imageHeaders` returns `{headers}`. The raw `request(path, params)` accepts the same read routes and deserializes their JSON. `metadata()` returns the bundled release manifest. Unavailable native builds reject with `EngineError.code === 'ENGINE_UNAVAILABLE'`. Source, network, and dispatcher failures that reach the bridge reject with `ENGINE_REQUEST_FAILED`.
+
+`downloadImage(id,url,pageHeaders?)` fetches bytes with the native source session and returns a private cache file URI. Pass the page's headers when present. Save a copy in application-controlled storage for offline reading and remove transient files when no longer displayed. `verifySource(id)` opens a visible native browser for user verification. Done saves the browser session and user agent for subsequent source requests and images. Four concurrent engine work slots bound native parsing and image downloads on each platform.

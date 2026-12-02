@@ -49,7 +49,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node --test nyora-engine/tests/mobile-sdk.test.mjs
+      - run: node --test nyora-engine/tests/mobile-{sdk,bridge}.test.mjs
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -r data/requirements-dev.txt
