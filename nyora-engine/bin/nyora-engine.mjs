@@ -19,6 +19,7 @@ const HELP = `nyora-engine — one engine commit, every host.
 
 Usage: nyora-engine <command> [options]
 
+  mobile build|package|resolve  Build a platform SDK, assemble matched artifacts, or install a pinned SDK.
   status                      Where each host's data submodule points, how dirty it is, and the
                               per-platform audit of the helper checkout's catalogue.
   check [--data <dir>] [--jvm] [--allow-dirty]
@@ -290,6 +291,11 @@ function cmdNewEngine(ws, opts) {
 async function main(argv) {
   const { command, opts } = parseArgs(argv);
   if (!command || command === 'help' || command === '--help' || command === '-h') { console.log(HELP); return 0; }
+  if (command === 'mobile') {
+    const { mobileCli } = await import('../lib/mobile-cli.mjs');
+    await mobileCli(opts);
+    return 0;
+  }
   const ws = findWorkspace();
   switch (command) {
     case 'status': return cmdStatus(ws, opts);

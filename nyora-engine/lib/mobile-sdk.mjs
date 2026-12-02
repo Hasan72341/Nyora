@@ -1,0 +1,122 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+
+const archiveTool = fileURLToPath(new URL('../mobile/archives.py', import.meta.url));
+const requirements = JSON.parse(readFileSync(new URL('../mobile/runtime.json', import.meta.url)));
+const names = { android: 'nyora-engine.aar', ios: 'NyoraEngine.xcframework.zip' };
+const sha = /^[0-9a-f]{64}$/;
+const gitSha = /^[0-9a-f]{40}$/;
+export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+const json = value => JSON.stringify(value, null, 2) + '\n';
+
+function validatePins(pins) {
+  for (const field of ['sourceCommit','hostCommit','compilerCommit','catalogueSha256','blockedSha256','patchesSha256']) {
+    if (!(field.endsWith('Commit') ? gitSha : sha).test(pins?.[field] ?? '')) throw Error('Invalid provenance field ' + field);
+  }
+}
+
+export function readPins(host, compiler) {
+  const head = root => execFileSync('git', ['rev-parse','HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  const data = join(host, 'data');
+  // The host gitlink may intentionally point at an older data revision; record the actual checkout.
+  for (const [root, paths] of [[data, ['.']], [host, ['src','build.gradle.kts','settings.gradle.kts','gradle','gradlew']], [compiler, ['nyora-engine','packages/nyora-engine']]]) {
+    const status = execFileSync('git', ['status','--porcelain','--',...paths], { cwd: root, encoding: 'utf8' }).trim();
+    if (status) throw Error('Uncommitted SDK build inputs in ' + root + ': ' + status);
+  }
+  const hash = name => sha256(readFileSync(join(data, name)));
+  return { sourceCommit: head(data), hostCommit: head(host), compilerCommit: head(compiler),
+    catalogueSha256: hash('catalogue.json'), blockedSha256: hash('blocked-sources.json'), patchesSha256: hash('patches.json') };
+}
+
+function artifact(platform, file) {
+  if (!Object.hasOwn(names, platform)) throw Error('Unknown platform ' + platform);
+  const bytes = readFileSync(file);
+  return { name: names[platform], bytes: bytes.length, sha256: sha256(bytes) };
+}
+export function sealArtifact({ platform, file, pins }) {
+  validatePins(pins);
+  execFileSync('python3', [archiveTool, platform, file], { stdio: 'pipe' });
+  writeFileSync(file + '.json', json({ platform, provenance: pins, artifact: artifact(platform, file) }));
+}
+export function archiveFramework(dir, file) {
+  execFileSync('python3', [archiveTool, 'pack', dir, file]);
+}
+function immutableWrite(path, bytes) {
+  if (existsSync(path)) {
+    if (sha256(readFileSync(path)) !== sha256(bytes)) throw Error('Immutable release file already exists: ' + path);
+  } else writeFileSync(path, bytes, { flag: 'wx' });
+}
+export function packageSdk({ android, ios, out, baseUrl }) {
+  const artifacts = {};
+  let provenance;
+  for (const [platform, file] of Object.entries({ android, ios })) {
+    const stamp = JSON.parse(readFileSync(file + '.json'));
+    validatePins(stamp.provenance);
+    if (provenance && !isDeepStrictEqual(provenance, stamp.provenance)) throw Error('Mixed SDK provenance');
+    provenance = stamp.provenance;
+    artifacts[platform] = artifact(platform, file);
+    if (stamp.platform !== platform || !isDeepStrictEqual(artifacts[platform], stamp.artifact)) throw Error('Invalid ' + platform + ' build receipt');
+  }
+  const manifest = { schemaVersion: 1, apiVersion: 1, provenance, ...requirements, artifacts };
+  const manifestBytes = json(manifest);
+  const lock = { schemaVersion: 1, manifestUrl: new URL('manifest.json', baseUrl).href, manifestSha256: sha256(manifestBytes) };
+  mkdirSync(out, { recursive: true });
+  for (const [platform, file] of Object.entries({ android, ios })) immutableWrite(join(out, names[platform]), readFileSync(file));
+  immutableWrite(join(out, 'manifest.json'), manifestBytes);
+  immutableWrite(join(out, 'engine-sdk.lock.json'), json(lock));
+  return lock;
+}
+async function download(url) {
+  if (url.protocol === 'file:') return readFileSync(fileURLToPath(url));
+  if (url.protocol !== 'https:') throw Error('SDK downloads require HTTPS or a local file');
+  const response = await fetch(url, { signal: AbortSignal.timeout(300000) });
+  if (!response.ok) throw Error('SDK download failed: HTTP ' + response.status + ' ' + url.pathname);
+  return Buffer.from(await response.arrayBuffer());
+}
+export async function installSdk(lock, destination) {
+  if (lock?.schemaVersion !== 1 || !sha.test(lock.manifestSha256)) throw Error('Invalid SDK lock');
+  const url = new URL(lock.manifestUrl);
+  const manifestBytes = await download(url);
+  if (sha256(manifestBytes) !== lock.manifestSha256) throw Error('Manifest checksum mismatch');
+  const manifest = JSON.parse(manifestBytes);
+  validatePins(manifest.provenance);
+  if (manifest.schemaVersion !== 1 || manifest.apiVersion !== 1) throw Error('Unsupported mobile engine API');
+  for (const key of Object.keys(requirements)) {
+    if (!isDeepStrictEqual(manifest[key], requirements[key])) throw Error('Incompatible SDK ' + key);
+  }
+  const vendor = resolve(destination);
+  const store = join(dirname(vendor), '.' + basename(vendor) + '-releases');
+  mkdirSync(store, { recursive: true });
+  const stage = mkdtempSync(join(store, '.incoming-'));
+  const link = vendor + '.' + randomUUID();
+  let published = false;
+  try {
+    for (const [platform, name] of Object.entries(names)) {
+      const item = manifest.artifacts?.[platform];
+      if (item?.name !== name || !sha.test(item.sha256) || !Number.isSafeInteger(item.bytes) || item.bytes <= 0) throw Error('Invalid ' + platform + ' receipt');
+      const bytes = await download(new URL(name, url));
+      if (sha256(bytes) !== item.sha256 || bytes.length !== item.bytes) throw Error(platform + ' artifact checksum mismatch');
+      const file = join(stage, name);
+      writeFileSync(file, bytes);
+      execFileSync('python3', [archiveTool, platform, file, ...(platform === 'ios' ? [stage] : [])], { stdio: 'pipe' });
+      if (platform === 'ios') rmSync(file);
+    }
+    writeFileSync(join(stage, 'manifest.json'), manifestBytes);
+    writeFileSync(join(stage, 'engine-sdk.lock.json'), json(lock));
+    const release = join(store, lock.manifestSha256 + '-' + randomUUID());
+    renameSync(stage, release);
+    try {
+      symlinkSync(release, link, 'dir');
+      renameSync(link, vendor);
+      published = true;
+    } finally { if (!published) rmSync(release, { recursive: true, force: true }); }
+  } finally {
+    rmSync(link, { force: true });
+    rmSync(stage, { recursive: true, force: true });
+  }
+  return manifest;
+}

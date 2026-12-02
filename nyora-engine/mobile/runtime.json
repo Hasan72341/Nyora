@@ -1,0 +1,11 @@
+{
+  "runtime": {"androidMinSdk": 24, "androidCompileSdk": 36, "java": 17, "iosDeploymentTarget": "16.0", "iosSlices": ["ios-arm64", "ios-arm64_x86_64-simulator"]},
+  "androidDependencies": [
+    "com.squareup.okhttp3:okhttp:5.2.1",
+    "org.jsoup:jsoup:1.21.2",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2",
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0",
+    "org.jetbrains.kotlinx:kotlinx-datetime:0.6.1"
+  ],
+  "androidDesugaring": "com.android.tools:desugar_jdk_libs:2.1.5"
+}
