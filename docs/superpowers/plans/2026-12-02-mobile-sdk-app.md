@@ -24,11 +24,11 @@
 
 **Interfaces:** Produce an SDK release manifest with schema/API versions, exact source/host/compiler commits, catalogue/blocked/patch SHA-256s, Android/iOS artifacts and checksums, transitive Android dependency declarations and runtime requirements. Provide a deterministic build/package CLI and a resolver CLI that installs a selected manifest into packages/nyora-engine/vendor using verified staged files. Expose TypeScript engine.catalogue(), popular(), latest(), search(), details(), pages(), imageHeaders(), metadata() and a low-level request(path, params); all responses/errors must agree on both platforms. Native modules must resolve bundled source sessions/images without helper proxy assumptions.
 
-- [ ] Write focused Node tests using real temporary artifact archives/manifests for missing/mixed revisions, tampering, incomplete releases and preservation of the current installation on failure. Run them through cloud-run and capture expected RED output.
-- [ ] Implement manifest/package/resolver modules and CLI, plus an Android library build using canonical pinned sources and shared dispatcher. Reuse current Kotlin/Native XCFramework. Include all Android dependencies and durable source networking/session implementation, no stub filters advertised as supported.
-- [ ] Implement the Expo native module (Kotlin/Swift/TypeScript), automatic project configuration and provenance checks. Match source response fields against existing EngineDto types. Reuse existing platform session logic only after auditing dependencies.
-- [ ] Extend compiler workflow to assemble and publish complete SDKs, using source-change triggers and exact pinned inputs throughout jobs. Preserve current non-mobile targets and prevent partial release promotion.
-- [ ] Run Node/native/package validation in cloud, record exact commands/results in task report; commit scoped SDK changes. Document required external credentials without fabricating working publication.
+- [x] Write focused Node tests using real temporary artifact archives/manifests for missing/mixed revisions, tampering, incomplete releases and preservation of the current installation on failure. Run them through cloud-run and capture expected RED output.
+- [x] Implement manifest/package/resolver modules and CLI, plus an Android library build using canonical pinned sources and shared dispatcher. Reuse current Kotlin/Native XCFramework. Include all Android dependencies and durable source networking/session implementation, no stub filters advertised as supported.
+- [x] Implement the Expo native module (Kotlin/Swift/TypeScript), automatic project configuration and provenance checks. Match source response fields against existing EngineDto types. Reuse existing platform session logic only after auditing dependencies.
+- [x] Extend compiler workflow to assemble and publish complete SDKs, using source-change triggers and exact pinned inputs throughout jobs. Preserve current non-mobile targets and prevent partial release promotion.
+- [x] Run Node/native/package validation in cloud, record exact commands/results in task report; commit scoped SDK changes. Document required external credentials without fabricating working publication.
 
 ### Task 2: Unified Nyora mobile app consuming the SDK
 
@@ -36,8 +36,10 @@
 
 **Interfaces:** Consume @nyora/engine from Task 1 only for source content and native session-aware images. Persist canonical source IDs and existing manga sync identities. Bind app's committed SDK lock to the complete release manifest; CLI/bootstrap resolves dependencies before native generation. Core journey: guest onboarding -> sources/search -> details/chapter list -> paged/webtoon reader -> durable resume/offline files; source and engine metadata visible in diagnostics.
 
-- [ ] Inventory/reuse useful experiment features and write behaviour tests for canonical source routes, unavailable-engine errors, persistent progress/cache and SDK compatibility. Run focused RED checks in cloud.
-- [ ] Build shared app screens with current flat rose theme and web mobile layout; wire content through SDK, remove copied parser and helper-image assumptions. Keep feature labels truthful and preserve portable contracts.
-- [ ] Add repeatable Expo generation/build scripts and dependency lock. Add CI for typechecks, behaviour tests, Android/iOS builds and source-reading smoke tests. An SDK release updates the app lock and triggers both builds; publication is gated on both platforms.
-- [ ] Run appropriate cloud checks and obtain native build evidence; fix concrete failures. Record runtime gaps rather than claiming unsupported success.
-- [ ] Commit app changes and docs, perform task review and whole-branch review, then report SDK/app state with exact verification and remaining distribution constraints.
+- [x] Inventory/reuse useful experiment features and write behaviour tests for canonical source routes, unavailable-engine errors, persistent progress/cache and SDK compatibility. Run focused RED checks in cloud.
+- [x] Build shared app screens with current flat rose theme and web mobile layout; wire content through SDK, remove copied parser and helper-image assumptions. Keep feature labels truthful and preserve portable contracts.
+- [x] Add repeatable Expo generation/build scripts and dependency lock. Add CI for typechecks, behaviour tests, Android/iOS builds and source-reading smoke tests. An SDK release updates the app lock and triggers both builds; publication is gated on both platforms.
+- [x] Run appropriate cloud checks and obtain native build evidence; fix concrete failures. Record runtime gaps rather than claiming unsupported success.
+- [x] Commit app changes and docs, perform task review and whole-branch review, then report SDK/app state with exact verification and remaining distribution constraints.
+
+Verification evidence: [native SDK and app acceptance](../nyora-mobile-verification-2026-12-02.md). Signing and default-branch activation remain external release steps.
