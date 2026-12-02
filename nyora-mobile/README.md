@@ -1,0 +1,34 @@
+# Nyora Mobile
+
+The Expo 58 Android and iOS reader uses the workspace’s `@nyora/engine` native module. Its application ID and bundle identifier are `xyz.nyora.reader.mobile`. The existing Android, iOS and experimental React Native profiles remain separate.
+
+## Build
+
+Use the repository root with Node 22.13+ on the Node 22 line or a supported newer LTS, Python 3, Java 17, Android SDK 37, and Xcode 26.4+ with CocoaPods for iOS. The root npm lock contains both workspaces. Prebuild uses the template inside the exact installed Expo package.
+
+```sh
+npm ci
+npm run bootstrap -w nyora-mobile
+npm test -w nyora-mobile
+npm run typecheck -w nyora-mobile
+npm run prebuild -w nyora-mobile -- --platform android
+npm run prebuild -w nyora-mobile -- --platform ios
+```
+
+Run build and verification commands on the configured GitHub runners. The resolver installs both platform artifacts from the committed manifest URL and SHA-256. Private SDK releases require `GH_TOKEN` with repository contents read access. Native project generation requires a successful SDK installation. An Expo Go binary lacks the Nyora native module.
+
+## Reading
+
+Continue as guest to browse the source catalogue, filter by language, show adult sources, or pin sources. Discover uses the selected catalogue’s popular titles. Open a source to browse Popular or Latest and search within it. Favourites support custom categories. The reader supports swiping in both directions and a continuous webtoon layout, recent progress, and page bookmarks. Guest data stays in the app’s SQLite database.
+
+Details and images use the installed engine. Covers and page files are local URIs from its session-aware download operation. A visible page loads first, then at most five subsequent pages are warmed using two workers. The shared image scheduler runs at most three network operations and gives visible pages priority. The automatic reading cache evicts old entries over 128 MiB or 900 files. Download explicitly from a chapter row to keep every page in the documents directory. A completed download opens offline after restart. Clearing the reading cache preserves explicit downloads.
+
+The app retains opaque source links and original wire IDs as strings. Portable manga and chapter keys use the source-scoped UTF-8 SHA-256 algorithm. Categories and bookmarks receive stable UUIDs. Local guest mode has no cloud account, backup transfer, tracking or translation controls.
+
+## Continuous integration
+
+`engine-release.yml` calls `mobile-app.yml` directly after a successful mobile SDK build. Both platforms resolve the same manifest digest. An unpublished CI candidate is resolved from the same workflow’s artifact. A publication build uses the immutable release URL. The workflows generate the native projects, build on GitHub, run a guest reading flow through the real engine, and keep the screenshots as Actions artifacts. Set the repository variable `NYORA_SMOKE_SOURCE` to a visible canonical source ID if needed. The default is `data:mangadex`. A source outage fails the reading gate.
+
+For distribution on the default branch, repository signing secrets must include `ANDROID_KEYSTORE_B64`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `APPLE_P12_B64`, `APPLE_P12_PASSWORD`, and `APPLE_PROFILE_B64`. The Apple profile must cover the isolated identifier for ad hoc distribution. Device provisioning and store submission are external distribution steps. Keep signing materials out of cloud-run verification recipes.
+
+After both signed outputs and native smoke tests succeed, the publishing job stages an immutable draft with APK, IPA, the tested SDK lock and SHA-256 receipts. It fast-forwards the default branch with the tested lock and promotes the draft. Repository write access and branch rules allowing that lock commit are required. Retrying a draft uses the original verified build artifacts. A later app commit on the target branch requires a fresh build.

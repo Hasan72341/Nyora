@@ -15,7 +15,7 @@ on:
         required: true
         default: "origin/main"
       sdk_only:
-        description: "Run only the compiler-backed mobile SDK build and smoke checks"
+        description: "Run the mobile SDK and app pipelines without the desktop and legacy platform builds"
         type: boolean
         default: false
       publish_sdk:
@@ -52,6 +52,23 @@ jobs:
       publish: ${{ github.event_name == 'repository_dispatch' || inputs.publish_sdk == true }}
     secrets:
       HELPER_DEPLOY_KEY: ${{ secrets.HELPER_DEPLOY_KEY }}
+
+  mobile-app:
+    needs: mobile-sdk
+    uses: ./.github/workflows/mobile-app.yml
+    permissions: { contents: write, actions: read }
+    with:
+      sdk_tag: ${{ needs.mobile-sdk.outputs.tag }}
+      manifest_sha256: ${{ needs.mobile-sdk.outputs.manifest_sha256 }}
+      publish: ${{ github.event_name == 'repository_dispatch' || inputs.publish_sdk == true }}
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      APPLE_P12_B64: ${{ secrets.APPLE_P12_B64 }}
+      APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+      APPLE_PROFILE_B64: ${{ secrets.APPLE_PROFILE_B64 }}
 
   gate:
     if: inputs.sdk_only != true

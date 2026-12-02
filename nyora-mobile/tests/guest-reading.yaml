@@ -1,0 +1,41 @@
+appId: xyz.nyora.reader.mobile
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Continue as guest"
+- takeScreenshot: welcome
+- tapOn:
+    id: continue-guest
+- tapOn:
+    id: tab-Sources
+- tapOn:
+    id: source-query
+- inputText: ${SOURCE_ID}
+- hideKeyboard
+- tapOn:
+    id: source-${SOURCE_ID}
+- extendedWaitUntil:
+    visible:
+      id: manga-0
+    timeout: 90000
+- takeScreenshot: browse
+- tapOn:
+    id: manga-0
+- extendedWaitUntil:
+    visible:
+      id: chapter-0
+    timeout: 90000
+- takeScreenshot: details
+- tapOn:
+    id: chapter-0
+- extendedWaitUntil:
+    visible:
+      id: reader-loaded
+    timeout: 90000
+- takeScreenshot: reading
+- tapOn: Bookmark
+- assertVisible: Bookmarked
+- stopApp
+- launchApp
+- tapOn: Bookmarks
+- assertVisible: ".*Page 1.*"

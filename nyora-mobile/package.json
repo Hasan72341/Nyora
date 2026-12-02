@@ -5,8 +5,8 @@
   "main": "index.js",
   "scripts": {
     "start": "expo start --dev-client",
-    "bootstrap": "node ../nyora-engine/bin/nyora-engine.mjs mobile resolve --lock engine-sdk.lock.json",
-    "prebuild": "expo prebuild --no-install",
+    "bootstrap": "node scripts/resolve.mjs",
+    "prebuild": "expo prebuild --no-install --template ../node_modules/expo/template.tgz",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
