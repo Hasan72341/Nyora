@@ -1,0 +1,8 @@
+node_modules/
+nyora-mobile/.expo/
+nyora-mobile/android/
+nyora-mobile/ios/
+nyora-mobile/dist/
+nyora-mobile/build/
+packages/nyora-engine/vendor
+packages/nyora-engine/.vendor-releases/
