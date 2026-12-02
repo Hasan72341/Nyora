@@ -7,3 +7,22 @@ curl --fail --location --retry 3 --silent --show-error https://github.com/mobile
 mkdir -p build/smoke
 cd build/smoke
 "$tool_dir/maestro/bin/maestro" --device "$1" test -e SOURCE_ID="${NYORA_SMOKE_SOURCE:-data:mangadex}" ../../tests/guest-reading.yaml
+
+device=$1
+if [[ "$device" == emulator-* ]]; then
+  wifi=$(adb -s "$device" shell settings get global wifi_on | tr -d '\r')
+  data=$(adb -s "$device" shell settings get global mobile_data | tr -d '\r')
+  restore_radios() {
+    if [[ "$wifi" != 0 ]]; then adb -s "$device" shell svc wifi enable; fi
+    if [[ "$data" != 0 ]]; then adb -s "$device" shell svc data enable; fi
+  }
+  trap restore_radios EXIT
+  adb -s "$device" shell svc wifi disable
+  adb -s "$device" shell svc data disable
+  for _ in {1..20}; do
+    if adb -s "$device" shell dumpsys connectivity | grep -E 'Active default network: (none|null)' >/dev/null; then break; fi
+    sleep 1
+  done
+  adb -s "$device" shell dumpsys connectivity | grep -E 'Active default network: (none|null)' >/dev/null
+fi
+"$tool_dir/maestro/bin/maestro" --device "$device" test ../../tests/downloaded-reading.yaml

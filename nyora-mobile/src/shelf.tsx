@@ -124,8 +124,9 @@ export function Collections({
               : 'Open a chapter to start your reading history.'}
         </Words>
       }
-      renderItem={({ item: r }) => (
+      renderItem={({ item: r, index }) => (
         <Row
+          id={screen.toLowerCase() + '-' + index}
           title={r.manga.title}
           sub={
             r.chapter.title +

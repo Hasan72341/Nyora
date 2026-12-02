@@ -192,6 +192,7 @@ function Pages({
                 {chapter.manga.title}
               </Words>
               <Words lines={1}>{chapter.chapter.title}</Words>
+              {downloaded && <Words kind="label">Downloaded chapter</Words>}
             </View>
             <VerifySource sourceId={chapter.manga.sourceId} onVerified={refresh} />
           </View>

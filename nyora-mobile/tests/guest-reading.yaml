@@ -24,9 +24,14 @@ appId: xyz.nyora.reader.mobile
     id: manga-0
 - extendedWaitUntil:
     visible:
-      id: chapter-0
+      id: read-title
     timeout: 90000
 - takeScreenshot: details
+- scrollUntilVisible:
+    element:
+      id: chapter-0
+    direction: DOWN
+    timeout: 90000
 - tapOn:
     id: chapter-0
 - extendedWaitUntil:
@@ -37,7 +42,15 @@ appId: xyz.nyora.reader.mobile
 - takeScreenshot: reading
 - tapOn: Bookmark
 - assertVisible: Bookmarked
+- tapOn: Back
+- scrollUntilVisible:
+    element:
+      id: save-0
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: save-0
+- extendedWaitUntil:
+    visible: Offline
+    timeout: 360000
 - stopApp
-- launchApp
-- tapOn: Bookmarks
-- assertVisible: ".*Page 1.*"
