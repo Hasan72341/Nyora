@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "appCommit": "fe430d22d6a595840677ff91816b68d94c139440",
+  "appRuntimeCommit": "6cc123ab082687b6df37f4dc2e22fe443fef896e",
+  "compileSnapshot": "c4364a8bd71bad9777b808436a5e6f2cf21252d5",
+  "compileRun": "https://github.com/hasanraza504/personal-cloud-runner/actions/runs/46900142942",
+  "sdkManifestSha256": "7a2cce95eadf2b75ba69cbb0795b7dce1082f386d4a7787d77ffd2e67283ebfb",
+  "artifacts": {
+    "Nyora.apk": "6987da5223fdb669ea33d747632f3f79e24a30580b63b7030315c6642f12bc39",
+    "Nyora-verification.apk": "6fa79983cdb543785919e0b56e97fb7602d8361eecddfa09ae171779f3a675e7"
+  },
+  "chunks": {
+    "Nyora.apk": [
+      "Nyora.apk.part-00",
+      "Nyora.apk.part-01",
+      "Nyora.apk.part-02",
+      "Nyora.apk.part-03",
+      "Nyora.apk.part-04",
+      "Nyora.apk.part-05",
+      "Nyora.apk.part-06",
+      "Nyora.apk.part-07",
+      "Nyora.apk.part-08",
+      "Nyora.apk.part-09",
+      "Nyora.apk.part-10",
+      "Nyora.apk.part-11",
+      "Nyora.apk.part-12"
+    ],
+    "Nyora-verification.apk": [
+      "Nyora-verification.apk.part-00",
+      "Nyora-verification.apk.part-01",
+      "Nyora-verification.apk.part-02",
+      "Nyora-verification.apk.part-03",
+      "Nyora-verification.apk.part-04",
+      "Nyora-verification.apk.part-05",
+      "Nyora-verification.apk.part-06",
+      "Nyora-verification.apk.part-07",
+      "Nyora-verification.apk.part-08",
+      "Nyora-verification.apk.part-09",
+      "Nyora-verification.apk.part-10",
+      "Nyora-verification.apk.part-11",
+      "Nyora-verification.apk.part-12"
+    ]
+  }
+}
