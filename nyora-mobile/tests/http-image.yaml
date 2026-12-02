@@ -2,6 +2,12 @@ appId: xyz.nyora.reader.mobile
 ---
 - launchApp
 - openLink: nyora-mobile://http-image-probe
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open in “Nyora”\?'
+    commands:
+      - tapOn: '^Open$'
 - extendedWaitUntil:
     visible:
       id: http-image-loaded
