@@ -23,7 +23,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
-    sourceSets["main"].assets.srcDir(generatedAssets)
+    sourceSets["main"].assets.srcDir(generatedAssets.get().asFile)
 }
 kotlin {
     jvmToolchain(17)
