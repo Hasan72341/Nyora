@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -102,11 +102,14 @@ test('validly hashed but incomplete frameworks and malformed class files preserv
   for (const [platform, source, entry, replace] of [
     ['ios', f.ios, 'ios-arm64/NyoraEngine.framework/Modules/module.modulemap', false],
     ['ios', f.ios, 'ios-arm64/NyoraEngine.framework/NyoraEngine', true],
+    ['ios', f.ios, 'ios-arm64/NyoraEngine.framework/NyoraEngine', 'truncated'],
+    ['ios', f.ios, 'ios-arm64/NyoraEngine.framework/NyoraEngine', 'wrong-platform'],
+    ['ios', f.ios, 'ios-arm64/NyoraEngine.framework/NyoraEngine', 'missing-export'],
     ['android', f.android, 'classes.jar', true],
   ]) {
     const file = join(f.dir, 'malformed.zip');
     execFileSync('python3', ['-c', [
-      'import io,sys,zipfile',
+      'import io,struct,sys,zipfile',
       'source,out,entry,replace=sys.argv[1:]',
       'with zipfile.ZipFile(source) as src, zipfile.ZipFile(out,"w") as dest:',
       ' for name in src.namelist():',
@@ -118,6 +121,9 @@ test('validly hashed but incomplete frameworks and malformed class files preserv
       '    with zipfile.ZipFile(io.BytesIO(data)) as old, zipfile.ZipFile(buf,"w") as new:',
       '     for cls in old.namelist(): new.writestr(cls,b"broken" if cls.endswith("MobileEngine.class") else old.read(cls))',
       '    data=buf.getvalue()',
+      '   elif replace=="truncated": data=data[:32+struct.unpack_from("<I",data,20)[0]]',
+      '   elif replace=="wrong-platform": data=data.replace(struct.pack("<3I",50,24,2),struct.pack("<3I",50,24,7))',
+      '   elif replace=="missing-export": data=data.replace(b"NyoraEngineNyoraNativeEngine",b"NyoraEngineNyoraNonexistentX")',
       '   else: data=b"broken"',
       '  dest.writestr(name,data)',
     ].join('\n'), source,file,entry,String(replace)]);
@@ -188,4 +194,29 @@ switch (cmd) {
   writeFileSync(join(uploaded,'nyora-engine.aar'), 'damaged');
   assert.throws(publish);
   assert.equal(readFileSync(join(uploaded,'nyora-engine.aar'),'utf8'), 'damaged');
+  // A valid rebuild of the same pins still cannot change the digest originally published for this tag.
+  const target = join(uploaded, 'nyora-engine.aar');
+  copyFileSync(f.android, target);
+  execFileSync('python3',['-c','import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],"a"); z.comment=b"rebuild"; z.close()',target]);
+  const replacement = JSON.parse(readFileSync(join(uploaded,'manifest.json')));
+  const aar = readFileSync(target);
+  Object.assign(replacement.artifacts.android, {sha256:sha256(aar),bytes:aar.length});
+  const text = JSON.stringify(replacement);
+  writeFileSync(join(uploaded, 'manifest.json'), text);
+  writeFileSync(join(uploaded, 'engine-sdk.lock.json'), JSON.stringify({...lock,manifestSha256:sha256(text)}));
+  assert.throws(publish, /published manifest digest/i);
+});
+
+test('uncommitted runtime declarations cannot be attributed to a committed compiler', async t => {
+  const f = fixture(t);
+  const checkout = join(f.dir,'compiler-checkout');
+  const root = fileURLToPath(new URL('../../',import.meta.url));
+  execFileSync('git', ['clone','--shared','--quiet','--no-checkout',root,checkout]);
+  execFileSync('git',['checkout','--quiet','HEAD','--','nyora-engine'],{cwd:checkout});
+  const runtime = join(checkout,'nyora-engine/mobile/runtime.json');
+  const declaration = JSON.parse(readFileSync(runtime));
+  declaration.androidDependencies.push('invalid:uncommitted:1.0');
+  writeFileSync(runtime, JSON.stringify(declaration));
+  const {packageSdk: dirtyPackager} = await import(pathToFileURL(join(checkout, 'nyora-engine/lib/mobile-sdk.mjs')));
+  assert.throws(() => dirtyPackager({...f, baseUrl:pathToFileURL(f.out+'/').href}), /uncommitted packaging/i);
 });
