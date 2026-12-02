@@ -7,6 +7,7 @@
     "start": "expo start --dev-client",
     "bootstrap": "node scripts/resolve.mjs",
     "prebuild": "expo prebuild --no-install --template ../node_modules/expo/template.tgz",
+    "postprebuild": "node -e \"const fs = require('node:fs'); if (fs.existsSync('ios')) fs.copyFileSync('Podfile.lock', 'ios/Podfile.lock')\"",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
