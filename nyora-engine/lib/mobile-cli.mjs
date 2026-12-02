@@ -31,7 +31,7 @@ export async function mobileCli(opts) {
   let file;
   if (platform === 'android') {
     const project = join(root, 'nyora-engine/mobile/android');
-    await run(join(host, 'gradlew'), ['-p',project,'-Phost=' + host,'testReleaseUnitTest','assembleRelease'], { cwd: host, capture: false });
+    await run(join(host, 'gradlew'), ['-p',project,'-Phost=' + host,'testDebugUnitTest','assembleRelease'], { cwd: host, capture: false });
     file = join(out, 'nyora-engine.aar');
     copyFileSync(join(project, 'build/outputs/aar/nyora-mobile-engine-release.aar'), file);
   } else {
