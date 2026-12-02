@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { appInputsCommit } from './verification.mjs';
 import { nextBuild } from './promotion.mjs';
 
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8' });
@@ -26,7 +27,7 @@ const active = ['engine-release.yml', 'mobile-app.yml'].some((workflow) =>
   ).some((run) => run.status !== 'completed'),
 );
 function release(tag) {
-  const result = spawnSync('gh', ['release', 'view', tag, '--json', 'tagName,isDraft,assets'], {
+  const result = spawnSync('gh', ['release', 'view', tag, '--json', 'tagName,isDraft,assets,body'], {
     encoding: 'utf8',
   });
   if (result.status === 0) return JSON.parse(result.stdout);
@@ -53,7 +54,36 @@ if (!active) {
     receipt?.sdkSha256 === sha && /^mobile-app-[a-f0-9]{40}-[a-f0-9]{64}$/.test(receipt.tag)
       ? release(receipt.tag)
       : null;
-  const action = nextBuild({ publishedSdk, active, sha, url, lock, receipt, appRelease });
+  const appCommit = appInputsCommit();
+  const signingReady = process.env.SIGNING_READY === 'true';
+  const verification =
+    publishedSdk && !signingReady
+      ? {
+          sha: appCommit,
+          statuses: JSON.parse(
+            gh(
+              'api',
+              '--paginate',
+              '--slurp',
+              'repos/{owner}/{repo}/commits/' + appCommit + '/statuses?per_page=100',
+            ),
+          ).flat(),
+        }
+      : null;
+  const action = nextBuild({
+    publishedSdk,
+    active,
+    sdkBody: sdk?.body,
+    sha,
+    url,
+    lock,
+    receipt,
+    appRelease,
+    appCommit,
+    signingReady,
+    verification,
+  });
+  console.log('Mobile reconciliation: ' + action);
   if (action === 'sdk')
     gh(
       'workflow',

@@ -55,7 +55,8 @@ for name in Nyora.apk Nyora.ipa engine-sdk.lock.json SHA256SUMS; do
   fi
 done
 receipt=nyora-mobile/release-receipt.json
-jq -n --arg sdk "$sha" --arg app "$GITHUB_SHA" --arg tag "$tag" '{sdkSha256:$sdk,appCommit:$app,tag:$tag}' > "$receipt"
+inputs_commit=$(node --input-type=module -e 'import {appInputsCommit} from "./nyora-mobile/scripts/verification.mjs"; console.log(appInputsCommit())')
+jq -n --arg sdk "$sha" --arg app "$GITHUB_SHA" --arg inputs "$inputs_commit" --arg tag "$tag" '{sdkSha256:$sdk,appCommit:$app,appInputsCommit:$inputs,tag:$tag}' > "$receipt"
 git fetch origin "$GITHUB_REF_NAME"
 head=$(git rev-parse FETCH_HEAD)
 if [[ "$head" != "$GITHUB_SHA" ]]; then

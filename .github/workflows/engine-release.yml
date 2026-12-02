@@ -56,7 +56,7 @@ jobs:
   mobile-app:
     needs: mobile-sdk
     uses: ./.github/workflows/mobile-app.yml
-    permissions: { contents: write, actions: read }
+    permissions: { contents: write, actions: read, statuses: write }
     with:
       sdk_tag: ${{ needs.mobile-sdk.outputs.tag }}
       manifest_sha256: ${{ needs.mobile-sdk.outputs.manifest_sha256 }}

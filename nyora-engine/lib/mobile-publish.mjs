@@ -44,6 +44,13 @@ async function verify(dir, temp, pins, tag) {
   await installSdk({...lock, manifestUrl: pathToFileURL(join(dir, 'manifest.json')).href}, join(temp, 'vendor'));
   return lock.manifestSha256;
 }
+export function originalManifestDigest(body, observed) {
+  const receipts=[...String(body ?? '').matchAll(/^Manifest SHA-256: ([0-9a-f]{64})$/gm)];
+  if (receipts.length !== 1) throw Error('Release has no unambiguous original manifest receipt');
+  const sha=receipts[0][1];
+  if (observed !== undefined && observed !== sha) throw Error('Published manifest digest differs from its original release receipt');
+  return sha;
+}
 export async function publishSdk({candidate, tag, artifactId, pins}) {
   if (tag !== `mobile-sdk-${pins.sourceCommit}-${pins.hostCommit}-${pins.compilerCommit}` || !/^\d+$/.test(artifactId)) throw Error('Invalid release identity');
   const temp = mkdtempSync(join(tmpdir(), 'nyora-release-'));
@@ -59,14 +66,12 @@ export async function publishSdk({candidate, tag, artifactId, pins}) {
     }
     const uploaded = join(temp, 'uploaded');
     mkdirSync(uploaded);
-    const originalSha = release.body.match(/^Manifest SHA-256: ([0-9a-f]{64})$/m)?.[1];
-    if (!originalSha) throw Error('Release has no original manifest receipt');
+    const originalSha = originalManifestDigest(release.body);
     if (!release.isDraft) {
       gh(['release','download',tag,'--dir',uploaded]);
       if (assetNames.some(name => !existsSync(join(uploaded, name))) || readdirSync(uploaded).length !== assetNames.length) throw Error('Incomplete published release');
       const observed = await verify(uploaded, temp, pins, tag);
-      if (observed !== originalSha) throw Error('Published manifest digest differs from its original release receipt');
-      return observed;
+      return originalManifestDigest(release.body, observed);
     }
     const originalId = release.body.match(/^Original build artifact: (\d+)$/m)?.[1];
     if (!originalId) throw Error('Draft is missing its original build receipt');
