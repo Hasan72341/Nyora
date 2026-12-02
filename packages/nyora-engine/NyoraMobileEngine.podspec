@@ -13,7 +13,9 @@ Pod::Spec.new do |s|
   s.swift_version = '5.9'
   s.dependency 'ExpoModulesCore'
   s.source_files = 'ios/**/*.swift'
-  s.vendored_frameworks = 'vendor/NyoraEngine.xcframework'
-  s.resource_bundles = { 'NyoraMobileEngineMetadata' => ['vendor/manifest.json'] }
+  # CocoaPods lists the pod tree without descending through directory symlinks.
+  # The two direct entries in ios/ follow the resolver's atomic vendor selection.
+  s.vendored_frameworks = 'ios/NyoraEngine.xcframework'
+  s.resource_bundles = { 'NyoraMobileEngineMetadata' => ['ios/manifest.json'] }
   s.frameworks = 'WebKit', 'UIKit'
 end
