@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -11,6 +11,21 @@ const artifacts = {
   'engine-sdk.lock.json': 'verified-app-sdk-lock',
 };
 const names = [...Object.keys(artifacts), 'SHA256SUMS'];
+
+export function createOriginalArtifactReader({ dir, download }) {
+  const extracted = new Map();
+  return (run, name, dest) => {
+    if (!/^\d+$/.test(run) || !Object.hasOwn(artifacts, name)) throw Error('Invalid original artifact');
+    const artifact = artifacts[name], key = run + ':' + artifact;
+    if (!extracted.has(key)) {
+      const target = join(dir, 'original-' + run + '-' + artifact);
+      mkdirSync(target);
+      download(run, artifact, target);
+      extracted.set(key, target);
+    }
+    copyFileSync(join(extracted.get(key), name), join(dest, name));
+  };
+}
 
 async function checksum(path) {
   const hash = createHash('sha256');
@@ -84,6 +99,8 @@ export async function recoverAppAssets({ dir, commit, sha, lock, api }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [tag, dir, commit, sha, lock] = process.argv.slice(2);
   const gh = (args) => execFileSync('gh', args, { encoding: 'utf8' });
+  const original = createOriginalArtifactReader({ dir, download: (run, artifact, target) =>
+    gh(['run', 'download', run, '--name', artifact, '--dir', target]) });
   await recoverAppAssets({
     dir,
     commit,
@@ -92,8 +109,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     api: {
       inspect: () => JSON.parse(gh(['release', 'view', tag, '--json', 'body,isDraft,assets'])),
       download: (name, dest) => gh(['release', 'download', tag, '--pattern', name, '--dir', dest]),
-      original: (run, name, dest) =>
-        gh(['run', 'download', run, '--name', artifacts[name], '--dir', dest]),
+      original,
       remove: (name) => gh(['release', 'delete-asset', tag, name, '--yes']),
       upload: (_name, path) => gh(['release', 'upload', tag, path]),
     },
