@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0, persist-credentials: false }
+        with: { ref: "${{ github.event.repository.default_branch }}", fetch-depth: 0, persist-credentials: false }
       - uses: actions/checkout@v4
         with:
           repository: Nyora-Manga/nyora-shared-datadriven
@@ -29,13 +29,4 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          source=$(git -C data rev-parse HEAD)
-          host=$(git -C host rev-parse HEAD)
-          compiler=$(git log -1 --format=%H -- nyora-engine packages/nyora-engine .github/workflows/mobile-engine-sdk.yml .github/workflows/engine-release.yml)
-          tag="mobile-sdk-${source}-${host}-${compiler}"
-          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)" = false ]; then exit 0; fi
-          # Avoid repeatedly queueing the same slow Kotlin/Native build.
-          active=$(gh run list --workflow engine-release.yml --branch "$BRANCH" --limit 30 --json status --jq '[.[] | select(.status != "completed")] | length')
-          if [ "$active" != 0 ]; then exit 0; fi
-          gh workflow run engine-release.yml --ref "$BRANCH" -f sdk_only=true -f publish_sdk=true -f engine_ref="$source" -f sdk_host_ref="$host" -f sdk_compiler_ref="$compiler"
+        run: node nyora-mobile/scripts/watch.mjs

@@ -54,16 +54,19 @@ for name in Nyora.apk Nyora.ipa engine-sdk.lock.json SHA256SUMS; do
     cmp "$dir/uploaded/$name" "$dir/artifacts/$name"
   fi
 done
+receipt=nyora-mobile/release-receipt.json
+jq -n --arg sdk "$sha" --arg app "$GITHUB_SHA" --arg tag "$tag" '{sdkSha256:$sdk,appCommit:$app,tag:$tag}' > "$receipt"
 git fetch origin "$GITHUB_REF_NAME"
 head=$(git rev-parse FETCH_HEAD)
 if [[ "$head" != "$GITHUB_SHA" ]]; then
   # A retry may see the exact lock-only commit this release already pushed.
   test "$(git rev-parse "$head^")" = "$GITHUB_SHA"
-  test "$(git diff --name-only "$GITHUB_SHA" "$head")" = "$lock"
+  test -z "$(git diff --name-only "$GITHUB_SHA" "$head" -- . ":(exclude)$lock" ":(exclude)$receipt")"
+  git show "$head:$receipt" | cmp - "$receipt"
   git show "$head:$lock" | cmp - "$lock"
-elif ! git diff --quiet -- "$lock" || ! git ls-files --error-unmatch "$lock" >/dev/null 2>&1; then
+elif ! git diff --quiet -- "$lock" "$receipt" || ! git ls-files --error-unmatch "$lock" "$receipt" >/dev/null 2>&1; then
   git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-    add "$lock"
+    add "$lock" "$receipt"
   git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
     commit -m "Lock Nyora Mobile to verified SDK $sha" -m "Built from $GITHUB_SHA in Actions run $GITHUB_RUN_ID."
   git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"

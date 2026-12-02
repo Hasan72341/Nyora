@@ -60,6 +60,7 @@ jobs:
     with:
       sdk_tag: ${{ needs.mobile-sdk.outputs.tag }}
       manifest_sha256: ${{ needs.mobile-sdk.outputs.manifest_sha256 }}
+      unpublished_candidate: ${{ github.event_name != 'repository_dispatch' && inputs.publish_sdk != true }}
       publish: ${{ github.event_name == 'repository_dispatch' || inputs.publish_sdk == true }}
     secrets:
       ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}

@@ -5,6 +5,7 @@ on:
       sdk_tag: { type: string, required: true }
       manifest_sha256: { type: string, required: true }
       publish: { type: boolean, default: false }
+      unpublished_candidate: { type: boolean, default: false }
     secrets:
       ANDROID_KEYSTORE_B64: { required: false }
       ANDROID_KEY_ALIAS: { required: false }
@@ -15,6 +16,8 @@ on:
       APPLE_PROFILE_B64: { required: false }
   workflow_dispatch:
     inputs:
+      sdk_tag: { type: string, description: Existing immutable SDK release tag }
+      manifest_sha256: { type: string, description: SHA-256 of its published manifest }
       publish: { type: boolean, default: false, description: Publish signed artifacts from the committed SDK lock }
   push:
     branches: [main]
@@ -49,8 +52,9 @@ jobs:
           platform: android
           sdk-tag: ${{ inputs.sdk_tag }}
           sdk-sha: ${{ inputs.manifest_sha256 }}
-          candidate: ${{ inputs.sdk_tag != '' && !inputs.publish }}
+          candidate: ${{ inputs.unpublished_candidate == true }}
           token: ${{ github.token }}
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - run: cd nyora-mobile/android && ./gradlew :app:assembleRelease
       - name: Enable emulator acceleration
         run: |
@@ -93,7 +97,7 @@ jobs:
           platform: ios
           sdk-tag: ${{ inputs.sdk_tag }}
           sdk-sha: ${{ inputs.manifest_sha256 }}
-          candidate: ${{ inputs.sdk_tag != '' && !inputs.publish }}
+          candidate: ${{ inputs.unpublished_candidate == true }}
           token: ${{ github.token }}
       - run: cd nyora-mobile/ios && pod install
       - run: cd nyora-mobile && xcodebuild -workspace ios/Nyora.xcworkspace -scheme Nyora -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
