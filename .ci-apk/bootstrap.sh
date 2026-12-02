@@ -64,9 +64,11 @@ adb shell input keyevent 82
 python3 -m http.server 17892 --bind 0.0.0.0 --directory nyora-mobile/assets > "$OUT/native-app/http-server.log" 2>&1 &
 http_pid=$!
 adb install .ci-apk/Nyora-verification.apk
-(cd nyora-mobile && run_bound 900 bash scripts/maestro.sh "$(adb get-serialno)")
-for n in {1..20}; do adb shell dumpsys connectivity | grep -E 'Active default network: [0-9]+' >/dev/null && break; sleep 1; done
-adb shell dumpsys connectivity | grep -E 'Active default network: [0-9]+' >/dev/null
-(cd nyora-mobile/build/smoke && run_bound 180 "$RUNNER_TEMP/nyora-maestro/maestro/bin/maestro" --device "$(adb get-serialno)" test ../../tests/http-image.yaml)
+tool_dir="$RUNNER_TEMP/nyora-maestro"
+mkdir -p "$tool_dir"
+curl --fail --location --retry 3 --silent --show-error https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.10.0/maestro.zip -o "$tool_dir/maestro.zip"
+(cd "$tool_dir" && echo '29b675e10cc12080e445e9bfb2e2b4e4dfb9c0f2e30d5884120d258b5e1cd991  maestro.zip' | shasum -a 256 -c - && unzip -qo maestro.zip)
+mkdir -p nyora-mobile/build/smoke/http-image
+(cd nyora-mobile && run_bound 180 "$tool_dir/maestro/bin/maestro" --device "$(adb get-serialno)" test --test-output-dir "$PWD/build/smoke/http-image" --debug-output "$PWD/build/smoke/http-image" tests/http-image.yaml)
 grep -E '"GET /icon.png HTTP/[0-9.]+" 200' "$OUT/native-app/http-server.log"
-echo 'Real source reading, persisted offline image decode and native HTTP PNG decoding passed.'
+echo 'Native HTTP PNG decoding passed against the exact original APK and paired SDK.'
