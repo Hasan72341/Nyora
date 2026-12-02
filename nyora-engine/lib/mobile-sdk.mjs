@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -23,7 +23,7 @@ export function readPins(host, compiler) {
   const head = root => execFileSync('git', ['rev-parse','HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   const data = join(host, 'data');
   // The host gitlink may intentionally point at an older data revision; record the actual checkout.
-  for (const [root, paths] of [[data, ['.']], [host, ['src','build.gradle.kts','settings.gradle.kts','gradle','gradlew']], [compiler, ['nyora-engine','packages/nyora-engine']]]) {
+  for (const [root, paths] of [[data, ['.']], [host, ['src','testdata','build.gradle.kts','settings.gradle.kts','gradle.properties','gradle','gradlew']], [compiler, ['nyora-engine','packages/nyora-engine']]]) {
     const status = execFileSync('git', ['status','--porcelain','--',...paths], { cwd: root, encoding: 'utf8' }).trim();
     if (status) throw Error('Uncommitted SDK build inputs in ' + root + ': ' + status);
   }
@@ -39,7 +39,7 @@ function artifact(platform, file) {
 }
 export function sealArtifact({ platform, file, pins }) {
   validatePins(pins);
-  execFileSync('python3', [archiveTool, platform, file], { stdio: 'pipe' });
+  execFileSync('python3', [archiveTool, platform, file, ...(platform === 'android' ? [pins.catalogueSha256, pins.blockedSha256] : [])], { stdio: 'pipe' });
   writeFileSync(file + '.json', json({ platform, provenance: pins, artifact: artifact(platform, file) }));
 }
 export function archiveFramework(dir, file) {
@@ -72,7 +72,7 @@ export function packageSdk({ android, ios, out, baseUrl }) {
 }
 // Publish a local Maven module so Gradle follows transitive dependencies during AAR packaging.
 function writeMavenModule(stage, manifest) {
-  const version = manifest.provenance.compilerCommit + '-' + manifest.provenance.sourceCommit;
+  const version = manifest.artifacts.android.sha256;
   const dir = join(stage, 'maven/xyz/nyora/mobile-engine', version);
   mkdirSync(dir, { recursive: true });
   const stem = join(dir, 'mobile-engine-' + version);
@@ -109,6 +109,20 @@ async function download(url) {
   if (!response.ok) throw Error('SDK download failed: HTTP ' + response.status + ' ' + url.pathname);
   return Buffer.from(await response.arrayBuffer());
 }
+// Repeated installs verify archived inputs and reuse identical local content. Treat local modifications as a cache miss.
+function matchesInstallation(stage, current) {
+  try {
+    for (const entry of readdirSync(stage, { withFileTypes: true })) {
+      const expected = join(stage, entry.name);
+      const existing = join(current, entry.name);
+      const stat = lstatSync(existing);
+      if (entry.isDirectory()) {
+        if (!stat.isDirectory() || !matchesInstallation(expected, existing)) return false;
+      } else if (!stat.isFile() || stat.mode !== lstatSync(expected).mode || sha256(readFileSync(expected)) !== sha256(readFileSync(existing))) return false;
+    }
+    return readdirSync(stage).length === readdirSync(current).length;
+  } catch { return false; }
+}
 export async function installSdk(lock, destination) {
   if (lock?.schemaVersion !== 1 || !sha.test(lock.manifestSha256)) throw Error('Invalid SDK lock');
   const url = new URL(lock.manifestUrl);
@@ -134,12 +148,13 @@ export async function installSdk(lock, destination) {
       if (sha256(bytes) !== item.sha256 || bytes.length !== item.bytes) throw Error(platform + ' artifact checksum mismatch');
       const file = join(stage, name);
       writeFileSync(file, bytes);
-      execFileSync('python3', [archiveTool, platform, file, ...(platform === 'ios' ? [stage] : [])], { stdio: 'pipe' });
+      execFileSync('python3', [archiveTool, platform, file, ...(platform === 'ios' ? [stage] : [manifest.provenance.catalogueSha256, manifest.provenance.blockedSha256])], { stdio: 'pipe' });
       if (platform === 'ios') rmSync(file);
     }
     writeMavenModule(stage, manifest);
     writeFileSync(join(stage, 'manifest.json'), manifestBytes);
     writeFileSync(join(stage, 'engine-sdk.lock.json'), json(lock));
+    if (matchesInstallation(stage, vendor)) return manifest;
     const release = join(store, lock.manifestSha256 + '-' + randomUUID());
     renameSync(stage, release);
     try {

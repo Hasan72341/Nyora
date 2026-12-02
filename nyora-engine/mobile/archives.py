@@ -1,4 +1,6 @@
 """Create reproducible framework ZIPs and safely inspect/extract native SDK artifacts."""
+import hashlib
+import io
 import os
 import shutil
 import stat
@@ -48,7 +50,7 @@ with zipfile.ZipFile(source) as archive:
             continue
         if member.file_size:
             required.discard(name)
-        if args:
+        if operation == "ios" and args:
             target = Path(args[0]).joinpath(*parts)
             target.parent.mkdir(parents=True, exist_ok=True)
             with archive.open(member) as src, target.open("xb") as dest:
@@ -56,3 +58,12 @@ with zipfile.ZipFile(source) as archive:
             os.chmod(target, 0o755 if target.name == "NyoraEngine" else 0o644)
     if required:
         raise ValueError(f"Missing {operation} entries: {sorted(required)}")
+
+    if operation == "android":
+        for resource, digest in zip(("catalogue.json", "blocked-sources.json"), args, strict=True):
+            if hashlib.sha256(archive.read("assets/nyora/" + resource)).hexdigest() != digest:
+                raise ValueError(f"Android bundled resource checksum mismatch: {resource}")
+        with zipfile.ZipFile(io.BytesIO(archive.read("classes.jar"))) as classes:
+            for name in ("xyz/nyora/mobile/MobileEngine", "com/nyora/ios/engine/DataDrivenEngine", "app/nyora/data/engine/EngineRegistry"):
+                if name + ".class" not in classes.namelist():
+                    raise ValueError(f"Missing Android engine class: {name}")

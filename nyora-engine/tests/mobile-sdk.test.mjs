@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,7 +11,7 @@ function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'nyora-sdk-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const pins = { sourceCommit: 'a'.repeat(40), hostCommit: 'b'.repeat(40), compilerCommit: 'c'.repeat(40),
-    catalogueSha256: '1'.repeat(64), blockedSha256: '2'.repeat(64), patchesSha256: '3'.repeat(64) };
+    catalogueSha256: sha256('fixture'), blockedSha256: sha256('fixture'), patchesSha256: '3'.repeat(64) };
   const out = join(dir, 'release');
   const vendor = join(dir, 'vendor');
   mkdirSync(out);
@@ -24,7 +24,9 @@ function fixture(t) {
     ].join('\n'), path, JSON.stringify(entries)]);
     return path;
   };
-  const android = archive('nyora-engine.aar', ['AndroidManifest.xml','classes.jar']);
+  const classes = archive('classes.jar', ['xyz/nyora/mobile/MobileEngine.class','com/nyora/ios/engine/DataDrivenEngine.class','app/nyora/data/engine/EngineRegistry.class']);
+  const android = archive('nyora-engine.aar', ['AndroidManifest.xml','assets/nyora/catalogue.json','assets/nyora/blocked-sources.json']);
+  execFileSync('python3', ['-c','import zipfile,sys; zipfile.ZipFile(sys.argv[1],"a").write(sys.argv[2],"classes.jar")', android, classes]);
   const ios = archive('NyoraEngine.xcframework.zip', [
     'NyoraEngine.xcframework/Info.plist', ...['ios-arm64','ios-arm64_x86_64-simulator'].map(s =>
       'NyoraEngine.xcframework/' + s + '/NyoraEngine.framework/NyoraEngine'),
@@ -41,11 +43,13 @@ test('complete immutable release installs both artifacts and exact metadata; res
   const lock = f.bundle();
   assert.deepEqual(f.bundle(), lock);
   await installSdk(lock, f.vendor);
+  const initial = realpathSync(f.vendor);
   await installSdk(lock, f.vendor);
+  assert.equal(realpathSync(f.vendor), initial);
   const meta = JSON.parse(readFileSync(join(f.vendor, 'manifest.json')));
   assert.deepEqual(meta.provenance, f.pins);
   assert.equal(meta.apiVersion, 1);
-  const version = f.pins.compilerCommit + '-' + f.pins.sourceCommit;
+  const version = meta.artifacts.android.sha256;
   const module = join(f.vendor, 'maven/xyz/nyora/mobile-engine', version, 'mobile-engine-' + version);
   assert.match(readFileSync(module + '.pom', 'utf8'), /<artifactId>jsoup<\/artifactId>/);
   assert.deepEqual(readFileSync(module + '.aar'), readFileSync(f.android));
@@ -58,6 +62,7 @@ test('packaging refuses missing and mixed provenance before producing a lock', t
   const f = fixture(t);
   f.seal('ios', f.ios, { ...f.pins, hostCommit: 'd'.repeat(40) });
   assert.throws(f.bundle, /provenance/i);
+  assert.throws(() => f.seal('android', f.android, { ...f.pins, catalogueSha256: '0'.repeat(64) }), /resource checksum/);
   rmSync(f.ios + '.json');
   assert.throws(f.bundle);
   assert.throws(() => f.seal('android', f.android, { ...f.pins, compilerCommit: 'main' }), /compilerCommit/);

@@ -23,6 +23,6 @@ def bundleManifest = tasks.register('bundleNyoraManifest', Copy) {
 android.sourceSets.main.assets.srcDir(assets.get().asFile)
 tasks.named('preBuild').configure { dependsOn(bundleManifest) }
 dependencies {
-  implementation "xyz.nyora:mobile-engine:${manifest.provenance.compilerCommit}-${manifest.provenance.sourceCommit}"
+  implementation "xyz.nyora:mobile-engine:${manifest.artifacts.android.sha256}"
   coreLibraryDesugaring manifest.androidDesugaring
 }
