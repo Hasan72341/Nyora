@@ -6,6 +6,22 @@ curl --fail --location --retry 3 --silent --show-error https://github.com/mobile
 (cd "$tool_dir" && echo '29b675e10cc12080e445e9bfb2e2b4e4dfb9c0f2e30d5884120d258b5e1cd991  maestro.zip' | shasum -a 256 -c - && unzip -qo maestro.zip)
 device=$1
 smoke_dir="$PWD/build/smoke"
+export MAESTRO_CLI_NO_ANALYTICS=1
+if [[ "$device" == emulator-* ]]; then
+  export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-120000}"
+else
+  export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-600000}"
+fi
+finish_smoke() {
+  local result=$?
+  if declare -F restore_radios >/dev/null; then restore_radios || true; fi
+  if [[ -d "$HOME/.maestro/tests" ]]; then
+    mkdir -p "$smoke_dir/driver"
+    cp -R "$HOME/.maestro/tests/." "$smoke_dir/driver/" || true
+  fi
+  return "$result"
+}
+trap finish_smoke EXIT
 run_flow() {
   local name=$1
   shift
@@ -23,7 +39,6 @@ if [[ "$device" == emulator-* ]]; then
     if [[ "$wifi" != 0 ]]; then adb -s "$device" shell svc wifi enable; fi
     if [[ "$data" != 0 ]]; then adb -s "$device" shell svc data enable; fi
   }
-  trap restore_radios EXIT
   adb -s "$device" shell svc wifi disable
   adb -s "$device" shell svc data disable
   for _ in {1..20}; do
