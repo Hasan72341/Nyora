@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "provenance": {
+    "sourceCommit": "a5640d5475897bc99d5797d51c410005aad7cf50",
+    "hostCommit": "42af3d7b1274bae46eaa84bfc3bab5441b6edb74",
+    "compilerCommit": "6cc123ab082687b6df37f4dc2e22fe443fef896e",
+    "catalogueSha256": "2b330f143c80ff0b9a2743ba7961d3af799decdf9844b1c28bcdab76b2c2e5a1",
+    "blockedSha256": "7b4ef57ec750e2ad0b57add5a248f7b22934a42e51b948b6a9364ba260502f11",
+    "patchesSha256": "675a42c2ade8ae9ffdb57017d1df367f68ebc3cc1db3c7d556c4b28cf4be0cf6"
+  },
+  "runtime": {
+    "androidMinSdk": 24,
+    "androidCompileSdk": 36,
+    "java": 17,
+    "iosDeploymentTarget": "16.0",
+    "iosSlices": [
+      "ios-arm64",
+      "ios-arm64_x86_64-simulator"
+    ]
+  },
+  "androidDependencies": [
+    "com.squareup.okhttp3:okhttp:5.2.1",
+    "org.jsoup:jsoup:1.21.2",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2",
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0",
+    "org.jetbrains.kotlinx:kotlinx-datetime:0.6.1"
+  ],
+  "androidDesugaring": "com.android.tools:desugar_jdk_libs:2.1.5",
+  "artifacts": {
+    "android": {
+      "name": "nyora-engine.aar",
+      "bytes": 2222377,
+      "sha256": "1a6c1d61d2a196baa03f9eadca0584a2840841803c90491265570a3d73ffb73e"
+    },
+    "ios": {
+      "name": "NyoraEngine.xcframework.zip",
+      "bytes": 16971997,
+      "sha256": "0bc034a3b3fe7b167cb3fe516ee64477c211b1bde2320fd0856b7b43f67877ed"
+    }
+  }
+}
