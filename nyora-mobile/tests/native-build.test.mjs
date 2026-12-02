@@ -37,6 +37,7 @@ test('a native build from another app revision or build number is rejected befor
   const f = fixture(t);
   assert.throws(() => verifyAndroidBuild({ ...f, appCommit: 'c'.repeat(40) }), /commit|revision/i);
   assert.throws(() => verifyAndroidBuild({ ...f, buildNumber: '96250002' }), /build number/i);
+  assert.throws(() => verifyAndroidBuild({ ...f, sdkManifestSha256: 'f'.repeat(64) }), /SDK/i);
 });
 test('changed APK bytes and a coherently rehashed APK with a different embedded SDK are rejected', (t) => {
   const f = fixture(t), path = join(f.dir, 'Nyora.apk');
