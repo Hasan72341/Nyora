@@ -161,7 +161,7 @@ jobs:
             cd nyora-mobile && bash scripts/maestro.sh "$(adb get-serialno)"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: android-reading-smoke, path: nyora-mobile/build/smoke, overwrite: true }
+        with: { name: android-reading-smoke, path: nyora-mobile/build/smoke, overwrite: true, include-hidden-files: true }
   ios:
     if: inputs.checks_only != true
     outputs:
@@ -190,7 +190,7 @@ jobs:
         run: cd nyora-mobile && bash scripts/ios-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: ios-reading-smoke, path: nyora-mobile/build/smoke, overwrite: true }
+        with: { name: ios-reading-smoke, path: nyora-mobile/build/smoke, overwrite: true, include-hidden-files: true }
       - if: needs.behaviour.outputs.ios_signing_ready == 'true'
         run: cd nyora-mobile && bash scripts/sign-ios.sh
         env:
