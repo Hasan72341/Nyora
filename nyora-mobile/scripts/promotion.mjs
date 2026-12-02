@@ -34,7 +34,7 @@ export function nextBuild({
     receipt.tag === tag &&
     appRelease?.tagName === tag &&
     appRelease.isDraft === false &&
-    ['Nyora.apk', 'Nyora.ipa', 'engine-sdk.lock.json', 'SHA256SUMS'].every((name) => names.has(name))
+    ['Nyora.apk', 'Nyora.aab', 'Nyora.ipa', 'engine-sdk.lock.json', 'SHA256SUMS'].every((name) => names.has(name))
     ? 'done'
     : pending;
 }

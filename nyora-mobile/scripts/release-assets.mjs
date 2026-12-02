@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 const artifacts = {
   'Nyora.apk': 'signed-android',
+  'Nyora.aab': 'signed-android',
   'Nyora.ipa': 'signed-ios',
   'engine-sdk.lock.json': 'verified-app-sdk-lock',
 };
