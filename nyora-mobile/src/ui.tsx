@@ -1,3 +1,4 @@
+import { engine } from './engine';
 import React, { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -160,6 +161,34 @@ export function Button({
         {label}
       </Text>
     </Pressable>
+  );
+}
+export function VerifySource({
+  sourceId,
+  onVerified,
+}: {
+  sourceId: string;
+  onVerified: () => void | Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  async function verify() {
+    setBusy(true);
+    setError('');
+    try {
+      await engine.verifySource(sourceId);
+      await onVerified();
+    } catch (e) {
+      setError(failure(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={{ gap: 4 }}>
+      <Button label="Verify source" disabled={busy} onPress={verify} />
+      {!!error && <Words kind="small">{error}</Words>}
+    </View>
   );
 }
 export function Field({

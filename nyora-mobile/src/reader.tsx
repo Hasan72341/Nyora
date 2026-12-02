@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, View, useWindowDimensions } from 'react-native';
 import { store } from './device';
-import { openChapter, readPage, type ChapterPages } from './media';
+import { openChapter, readPage, invalidatePage, repairChapter, type ChapterPages } from './media';
 import { hydrateWindow, type ChapterRef, type Mode } from './reading';
 import { useLoad } from './content';
-import { Button, Loading, Problem, Words, failure, s, useColors } from './ui';
+import { Button, VerifySource, Loading, Problem, Words, failure, s, useColors } from './ui';
 
 export function Reader({
   chapter,
@@ -15,12 +15,14 @@ export function Reader({
   start?: number;
   back: () => void;
 }) {
+  const [resume, setResume] = useState(start);
   const result = useLoad(store.chapterId(chapter), () => openChapter(chapter));
   if (result.error)
     return (
       <View style={s.page}>
         <Button label="Back" onPress={back} />
         <Problem message={result.error} retry={result.retry} />
+        <VerifySource sourceId={chapter.manga.sourceId} onVerified={result.retry} />
       </View>
     );
   if (!result.data)
@@ -35,19 +37,25 @@ export function Reader({
     <Pages
       chapter={chapter}
       pages={result.data}
-      initial={Math.min(result.data.total - 1, Math.max(0, start ?? previous?.page ?? 0))}
+      initial={Math.min(result.data.total - 1, Math.max(0, resume ?? previous?.page ?? 0))}
       back={back}
+      reopen={(page) => {
+        setResume(page);
+        result.retry();
+      }}
     />
   );
 }
 function Pages({
   chapter,
   pages,
+  reopen,
   initial,
   back,
 }: {
   chapter: ChapterRef;
   pages: ChapterPages;
+  reopen: (page: number) => void;
   initial: number;
   back: () => void;
 }) {
@@ -56,8 +64,8 @@ function Pages({
   const [frame, setFrame] = useState({ width, height: height * 0.75 });
   const [mode, setMode] = useState<Mode>(store.preferences.mode);
   const [index, setIndex] = useState(initial),
-    [chrome, setChrome] = useState(true),
-    [attempt, setAttempt] = useState(0);
+    [chrome, setChrome] = useState(true);
+  const [repairing, setRepairing] = useState(false);
   const [uris, setUris] = useState<Record<number, string>>({}),
     [ratios, setRatios] = useState<Record<number, number>>({});
   const [error, setError] = useState(''),
@@ -94,7 +102,7 @@ function Pages({
     return () => {
       live = false;
     };
-  }, [index, attempt, chapter, pages]);
+  }, [index, chapter, pages]);
   useEffect(() => {
     if (!uris[index]) return;
     // A prefetched image may already be mounted when it becomes the visible page.
@@ -138,6 +146,38 @@ function Pages({
     setMode(next);
     store.setPreferences({ mode: next });
   }
+  const downloaded = !!store.get('download', store.chapterId(chapter));
+  function forget(n: number) {
+    setDisplayed(undefined);
+    setRatios((old) => {
+      const next = { ...old };
+      delete next[n];
+      return next;
+    });
+    setUris((old) => {
+      const next = { ...old };
+      delete next[n];
+      return next;
+    });
+  }
+  function refresh() {
+    if (error && !downloaded) invalidatePage(chapter, pages, index);
+    forget(index);
+    reopen(index);
+  }
+  async function repair() {
+    setRepairing(true);
+    try {
+      await repairChapter(chapter, (done, total) =>
+        setError('Repairing download · ' + done + ' / ' + total),
+      );
+      reopen(index);
+    } catch (e) {
+      setError(failure(e));
+    } finally {
+      setRepairing(false);
+    }
+  }
   const marked = store
     .list('bookmark')
     .some((b) => store.chapterId(b) === store.chapterId(chapter) && b.page === index);
@@ -153,6 +193,7 @@ function Pages({
               </Words>
               <Words lines={1}>{chapter.chapter.title}</Words>
             </View>
+            <VerifySource sourceId={chapter.manga.sourceId} onVerified={refresh} />
           </View>
         </View>
       )}
@@ -179,7 +220,7 @@ function Pages({
           maxToRenderPerBatch={4}
           windowSize={5}
           keyExtractor={(n) => String(n)}
-          extraData={[uris, frame, ratios, index, attempt]}
+          extraData={[uris, frame, ratios, index]}
           renderItem={({ item: n }) => (
             <Pressable
               accessibilityRole="button"
@@ -194,7 +235,7 @@ function Pages({
             >
               {uris[n] ? (
                 <Image
-                  key={uris[n] + '-' + (n === index ? attempt : 0)}
+                  key={uris[n]}
                   testID={'page-image-' + n}
                   source={{ uri: uris[n] }}
                   resizeMode={webtoon ? 'stretch' : 'contain'}
@@ -205,7 +246,10 @@ function Pages({
                     if (current.current === n) setDisplayed(n);
                   }}
                   onError={() => {
-                    if (current.current === n) setError('This page could not be displayed.');
+                    if (current.current === n) {
+                      forget(n);
+                      setError('This page could not be displayed.');
+                    }
                   }}
                 />
               ) : n === index && !error ? (
@@ -216,13 +260,9 @@ function Pages({
         />
         {!!error && (
           <View style={{ position: 'absolute', top: 12, left: 14, right: 14 }}>
-            <Problem
-              message={error}
-              retry={() => {
-                setError('');
-                setAttempt((n) => n + 1);
-              }}
-            />
+            <Problem message={error} retry={downloaded ? undefined : refresh} />
+            {downloaded && <Button label="Repair download" disabled={repairing} onPress={repair} />}
+            {!chrome && <VerifySource sourceId={chapter.manga.sourceId} onVerified={refresh} />}
           </View>
         )}
       </View>

@@ -20,7 +20,7 @@ export type Checkpoint = ChapterRef & { page: number; total: number; percent: nu
 export type Category = { id: string; name: string };
 export type LibraryItem = { manga: Title; categories: string[] };
 export type Bookmark = ChapterRef & { id: string; page: number };
-export type Download = ChapterRef & { total: number };
+export type Download = ChapterRef & { total: number; folder?: string };
 type Entities = {
   preferences: Preferences;
   details: Details;

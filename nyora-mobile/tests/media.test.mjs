@@ -132,34 +132,64 @@ test('session image calls, cache eviction, failed download cleanup and complete 
   }
 });
 
-test('changed descriptors replace cached images, retry refetches broken bytes and offline repair commits a fresh generation',async()=>{
-  const root=mkdtempSync(join(tmpdir(),'nyora-repair-'));
-  const fs={File,Directory,Paths:{cache:join(root,'cache'),document:join(root,'data')}};
-  const ref={manga:{id:'1',url:'/m',sourceId:'data:sample',title:'One',coverUrl:'https://reader.invalid/cover'},chapter:{id:'2',title:'C1',url:'/c'}};
-  const rows=new Map(),store={chapterId:()=> 'chapter',titleId:()=> 'book',get:(kind,id)=>rows.get(kind+id),
-    saveDownload:r=>rows.set('downloadchapter',r),removeDownload:()=>rows.delete('downloadchapter')};
-  let sequence=0,offline=false,pages=[{url:'https://reader.invalid/page',headers:{edition:'one'}}];
-  const api={pages:async()=>({pages}),downloadImage:async()=>{if(offline)throw Error('offline');const f=new File(root,'native-'+sequence++);writeFileSync(f.path,String(sequence));return f.uri;}};
-  try{
-    const media=createMediaStore(fs,api,store);
-    const cover=await media.cover(ref.manga);
-    assert.notEqual(await media.cover({...ref.manga,coverUrl:'https://reader.invalid/new'}),cover);
-    const first=await media.readPage(ref,await media.openChapter(ref),0);
-    pages=[{url:pages[0].url,headers:{edition:'two'}}];
-    const fresh=await media.openChapter(ref);
-    const second=await media.readPage(ref,fresh,0);
-    assert.notEqual(first,second);
-    const before=sequence;
-    media.invalidatePage(ref,fresh,0);
-    await media.readPage(ref,fresh,0);
-    assert.equal(sequence,before+1);
-    await media.saveChapter(ref,()=>{});
-    const original=await media.readPage(ref,await media.openChapter(ref),0);
-    offline=true;
-    await assert.rejects(media.repairChapter(ref,()=>{}),/offline/);
-    assert.equal(await media.readPage(ref,await media.openChapter(ref),0),original);
-    offline=false;
-    await media.repairChapter(ref,()=>{});
-    assert.notEqual(await media.readPage(ref,await media.openChapter(ref),0),original);
-  }finally{rmSync(root,{recursive:true,force:true});}
+test('changed descriptors replace cached images, retry refetches broken bytes and offline repair commits a fresh generation', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'nyora-repair-'));
+  const fs = { File, Directory, Paths: { cache: join(root, 'cache'), document: join(root, 'data') } };
+  const ref = {
+    manga: {
+      id: '1',
+      url: '/m',
+      sourceId: 'data:sample',
+      title: 'One',
+      coverUrl: 'https://reader.invalid/cover',
+    },
+    chapter: { id: '2', title: 'C1', url: '/c' },
+  };
+  const rows = new Map(),
+    store = {
+      chapterId: () => 'chapter',
+      titleId: () => 'book',
+      get: (kind, id) => rows.get(kind + id),
+      saveDownload: (r) => rows.set('downloadchapter', r),
+      removeDownload: () => rows.delete('downloadchapter'),
+    };
+  let sequence = 0,
+    offline = false,
+    pages = [{ url: 'https://reader.invalid/page', headers: { edition: 'one' } }];
+  const api = {
+    pages: async () => ({ pages }),
+    downloadImage: async () => {
+      if (offline) throw Error('offline');
+      const f = new File(root, 'native-' + sequence++);
+      writeFileSync(f.path, String(sequence));
+      return f.uri;
+    },
+  };
+  try {
+    const media = createMediaStore(fs, api, store);
+    const cover = await media.cover(ref.manga);
+    assert.notEqual(await media.cover({ ...ref.manga, coverUrl: 'https://reader.invalid/new' }), cover);
+    const first = await media.readPage(ref, await media.openChapter(ref), 0);
+    pages = [{ url: pages[0].url, headers: { edition: 'two' } }];
+    const fresh = await media.openChapter(ref);
+    const second = await media.readPage(ref, fresh, 0);
+    assert.notEqual(first, second);
+    const before = sequence;
+    media.invalidatePage(ref, fresh, 0);
+    await media.readPage(ref, fresh, 0);
+    assert.equal(sequence, before + 1);
+    await media.saveChapter(ref, () => {});
+    const original = await media.readPage(ref, await media.openChapter(ref), 0);
+    offline = true;
+    await assert.rejects(
+      media.repairChapter(ref, () => {}),
+      /offline/,
+    );
+    assert.equal(await media.readPage(ref, await media.openChapter(ref), 0), original);
+    offline = false;
+    await media.repairChapter(ref, () => {});
+    assert.notEqual(await media.readPage(ref, await media.openChapter(ref), 0), original);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

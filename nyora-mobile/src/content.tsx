@@ -7,6 +7,7 @@ import { filterSources, fromSource, type Title } from './reading';
 import type { Open } from './navigation';
 import {
   Button,
+  VerifySource,
   Cover,
   Field,
   Loading,
@@ -183,7 +184,6 @@ export function BrowseSource({ source, open }: { source: Source; open: Open }) {
   const [order, setOrder] = useState<Order>('Popular'),
     [text, setText] = useState(''),
     [query, setQuery] = useState('');
-  const [verifyError, setVerifyError] = useState('');
   const key = JSON.stringify([source.id, order, query]);
   const load = (page: number): Promise<Browse> =>
     order === 'Latest'
@@ -257,6 +257,14 @@ export function BrowseSource({ source, open }: { source: Source; open: Open }) {
             id="manga-query"
           />
           <View style={s.wrap}>
+            <VerifySource
+              sourceId={source.id}
+              onVerified={() => {
+                if (moreError) return more();
+                setExtra({ key, pages: [] });
+                first.retry();
+              }}
+            />
             {(['Popular', 'Latest'] as const).map((v) => (
               <Button key={v} label={v} selected={v === order} onPress={() => setOrder(v)} />
             ))}
@@ -275,22 +283,7 @@ export function BrowseSource({ source, open }: { source: Source; open: Open }) {
       )}
       ListEmptyComponent={
         first.error ? (
-          <View style={{ gap: 8 }}>
-            <Problem message={first.error} retry={first.retry} />
-            <Button
-              label="Open source verification"
-              onPress={async () => {
-                try {
-                  await engine.verifySource(source.id);
-                  setVerifyError('');
-                  first.retry();
-                } catch (e) {
-                  setVerifyError(failure(e));
-                }
-              }}
-            />
-            {verifyError && <Words>{verifyError}</Words>}
-          </View>
+          <Problem message={first.error} retry={first.retry} />
         ) : first.data ? (
           <Words>No titles found.</Words>
         ) : (

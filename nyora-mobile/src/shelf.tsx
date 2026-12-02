@@ -7,7 +7,20 @@ import { fromSource, handle, type ChapterRef, type Title } from './reading';
 import { cacheUsage, clearCache, removeChapter, saveChapter } from './media';
 import { useLoad } from './content';
 import type { Open } from './navigation';
-import { Button, Cover, Field, Loading, Problem, Row, Screen, Tile, Words, failure, s } from './ui';
+import {
+  Button,
+  VerifySource,
+  Cover,
+  Field,
+  Loading,
+  Problem,
+  Row,
+  Screen,
+  Tile,
+  Words,
+  failure,
+  s,
+} from './ui';
 
 export function Library({ open }: { open: Open }) {
   const [category, setCategory] = useState(''),
@@ -155,6 +168,7 @@ export function TitleDetails({ manga, open }: { manga: Title; open: Open }) {
     categories = store.list('category');
   const [status, setStatus] = useState(''),
     [busy, setBusy] = useState(false);
+  const [failedDownload, setFailedDownload] = useState<Chapter>();
   const history = store.list('history').find((entry) => store.titleId(entry.manga) === id);
   const [filter, setFilter] = useState('');
   const firstReadable = details?.chapters.find((chapter) => chapter.url);
@@ -164,6 +178,7 @@ export function TitleDetails({ manga, open }: { manga: Title; open: Open }) {
   const go = (c: Chapter) => open({ screen: 'Reader', ref: { manga: title, chapter: c } });
   async function download(chapter: Chapter) {
     setBusy(true);
+    setFailedDownload(undefined);
     setStatus('Starting download…');
     try {
       await saveChapter({ manga: title, chapter }, (n, total) =>
@@ -171,6 +186,7 @@ export function TitleDetails({ manga, open }: { manga: Title; open: Open }) {
       );
       setStatus('Available offline');
     } catch (e) {
+      setFailedDownload(chapter);
       setStatus(failure(e));
     } finally {
       setBusy(false);
@@ -228,6 +244,10 @@ export function TitleDetails({ manga, open }: { manga: Title; open: Open }) {
           {!!title.tags?.length && (
             <Words kind="small">{title.tags.map((t) => t.title).join(' · ')}</Words>
           )}
+          <VerifySource
+            sourceId={title.sourceId}
+            onVerified={() => (failedDownload ? download(failedDownload) : result.retry())}
+          />
           <Words kind="subtitle">Chapters{details ? ' · ' + details.chapters.length : ''}</Words>
           {!result.data && !result.error && (
             <Loading label={details ? 'Refreshing chapters…' : 'Loading chapters…'} />
