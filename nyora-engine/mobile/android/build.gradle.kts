@@ -30,7 +30,8 @@ kotlin {
     sourceSets.named("main") {
         kotlin.srcDirs(data.resolve("engine"), data.resolve("src/main/kotlin"),
             host.resolve("src/engineMain/kotlin"), host.resolve("src/engineJvm/kotlin"), host.resolve("src/compatMain/kotlin"))
-        kotlin.exclude("app/nyora/data/runtime/**")
+        // Android provides org.json. This Kotlin/Native reimplementation carries Objective-C export annotations.
+        kotlin.exclude("app/nyora/data/runtime/**", "app/nyora/compat/json/**")
     }
 }
 tasks.named("preBuild") { dependsOn(bundleCatalogue) }
