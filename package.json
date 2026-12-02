@@ -1,0 +1,11 @@
+{
+  "name": "nyora-workspace",
+  "private": true,
+  "workspaces": [
+    "nyora-mobile",
+    "packages/nyora-engine"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

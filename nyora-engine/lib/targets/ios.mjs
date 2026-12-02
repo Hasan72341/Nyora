@@ -57,11 +57,15 @@ function testCount(dir) {
  * with Xcode, runs the same tests on the iOS simulator and assembles NyoraEngine.xcframework, which
  * lands in nyora-ios/vendor/nyora-engine where the app's Xcode project links it.
  */
-export async function build(ctx, { native = 'auto', outDir } = {}) {
+export async function build(ctx, { native = 'auto', outDir, fixtureZone } = {}) {
   const host = hostDir(ctx.workspace, 'ios');
   const quiet = ctx.quiet ? ['-q'] : [];
   ctx.log.step('ios: engine + compat tests on the JVM (helper checkout)');
-  await gradle(host, IOS_TASKS.jvm, { jdk: ctx.jdk, extraArgs: quiet });
+  const fixtureEnv = fixtureZone ? {
+    TZ: fixtureZone,
+    JAVA_TOOL_OPTIONS: [process.env.JAVA_TOOL_OPTIONS, '-Duser.timezone=' + fixtureZone].filter(Boolean).join(' '),
+  } : {};
+  await gradle(host, IOS_TASKS.jvm, { jdk: ctx.jdk, extraArgs: quiet, env: fixtureEnv });
   const jvm = testCount(join(host, 'build', 'test-results', 'jvmTest'));
   ctx.log.ok(`${jvm.tests} JVM tests, ${jvm.failures} failures`);
 
@@ -82,7 +86,7 @@ export async function build(ctx, { native = 'auto', outDir } = {}) {
   ctx.log.step(`ios: the same tests on the ${device.name} simulator`);
   const sim = await run('xcrun', ['simctl', 'spawn', device.udid, join(host, ...IOS_TEST_BINARY)], {
     allowFailure: true,
-    env: { SIMCTL_CHILD_NYORA_FIXTURES: join(host, 'testdata') },
+    env: { SIMCTL_CHILD_NYORA_FIXTURES: join(host, 'testdata'), ...(fixtureZone && { SIMCTL_CHILD_TZ: fixtureZone }) },
   });
   manifest.checks.simulatorTests = { device: device.name, ...parseNativeTestOutput(sim.stdout + '\n' + sim.stderr) };
   if (sim.code !== 0 || manifest.checks.simulatorTests.failures || !manifest.checks.simulatorTests.tests) {

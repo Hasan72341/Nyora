@@ -1,0 +1,31 @@
+{
+  "name": "nyora-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start --dev-client",
+    "bootstrap": "node scripts/resolve.mjs",
+    "prebuild": "expo prebuild --no-install --template ../node_modules/expo/template.tgz",
+    "postprebuild": "node -e \"const fs = require('node:fs'); if (fs.existsSync('ios')) fs.copyFileSync('Podfile.lock', 'ios/Podfile.lock')\"",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.0.1",
+    "@nyora/engine": "1.0.0",
+    "expo": "58.1.0",
+    "expo-crypto": "~58.0.9",
+    "expo-file-system": "~58.0.15",
+    "expo-modules-core": "~58.2.0",
+    "expo-sqlite": "~58.0.18",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "typescript": "~5.9.3"
+  }
+}

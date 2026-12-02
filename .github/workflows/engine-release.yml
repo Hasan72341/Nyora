@@ -14,6 +14,19 @@ on:
         description: "nyora-data-driven commit, branch or tag to build everywhere"
         required: true
         default: "origin/main"
+      sdk_only:
+        description: "Run the mobile SDK and app pipelines without the desktop and legacy platform builds"
+        type: boolean
+        default: false
+      publish_sdk:
+        description: "Publish the complete versioned mobile SDK release"
+        type: boolean
+        default: false
+      sdk_host_ref:
+        description: "Shared engine revision for the mobile SDK"
+        default: "feat/desktop-parity"
+      sdk_compiler_ref:
+        description: "Optional immutable compiler revision for the source watcher"
       native_ios:
         description: "Also build NyoraEngine.xcframework with Kotlin/Native (macOS runner)"
         type: boolean
@@ -29,7 +42,37 @@ env:
   ENGINE_REF: ${{ github.event.inputs.engine_ref || github.event.client_payload.ref || 'origin/main' }}
 
 jobs:
+  mobile-sdk:
+    uses: ./.github/workflows/mobile-engine-sdk.yml
+    permissions: { contents: write, actions: read }
+    with:
+      source_ref: ${{ github.event.inputs.engine_ref == 'origin/main' && 'main' || github.event.inputs.engine_ref || github.event.client_payload.sha || github.event.client_payload.ref || 'main' }}
+      host_ref: ${{ inputs.sdk_host_ref || 'feat/desktop-parity' }}
+      compiler_ref: ${{ inputs.sdk_compiler_ref || github.sha }}
+      publish: ${{ github.event_name == 'repository_dispatch' || inputs.publish_sdk == true }}
+    secrets:
+      HELPER_DEPLOY_KEY: ${{ secrets.HELPER_DEPLOY_KEY }}
+
+  mobile-app:
+    needs: mobile-sdk
+    uses: ./.github/workflows/mobile-app.yml
+    permissions: { contents: write, actions: read, statuses: write }
+    with:
+      sdk_tag: ${{ needs.mobile-sdk.outputs.tag }}
+      manifest_sha256: ${{ needs.mobile-sdk.outputs.manifest_sha256 }}
+      unpublished_candidate: ${{ github.event_name != 'repository_dispatch' && inputs.publish_sdk != true }}
+      publish: ${{ github.event_name == 'repository_dispatch' || inputs.publish_sdk == true }}
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      APPLE_P12_B64: ${{ secrets.APPLE_P12_B64 }}
+      APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+      APPLE_PROFILE_B64: ${{ secrets.APPLE_PROFILE_B64 }}
+
   gate:
+    if: inputs.sdk_only != true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

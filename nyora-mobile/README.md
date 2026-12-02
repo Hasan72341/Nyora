@@ -1,0 +1,46 @@
+# Nyora Mobile
+
+The Expo 58 Android and iOS reader uses the workspace’s `@nyora/engine` native module. Its application ID and bundle identifier are `xyz.nyora.reader.mobile`. The existing Android, iOS and experimental React Native profiles remain separate.
+
+## Build
+
+Use the repository root with Node 22.13+ on the Node 22 line or a supported newer LTS, Python 3, Java 17, Android SDK 37, and Xcode 26.4+ with CocoaPods for iOS. The root npm lock contains both workspaces. Prebuild uses the template inside the exact installed Expo package.
+
+```sh
+npm ci
+npm run bootstrap -w nyora-mobile
+npm test -w nyora-mobile
+npm run typecheck -w nyora-mobile
+npm run prebuild -w nyora-mobile -- --platform android
+npm run prebuild -w nyora-mobile -- --platform ios
+```
+
+Run build and verification commands on the configured GitHub runners. The resolver installs both platform artifacts from the committed manifest URL and SHA-256. Private SDK releases require `GH_TOKEN` with repository contents read access. Native project generation requires a successful SDK installation. An Expo Go binary lacks the Nyora native module.
+
+## Reading
+
+Continue as guest to browse the source catalogue, filter by language, show adult sources, or pin sources. Discover uses the selected catalogue’s popular titles. Open a source to browse Popular or Latest and search within it. Verify source opens an interactive source window and retries the selected operation on return. Favourites support custom categories. The reader supports swiping in both directions and a continuous webtoon layout, recent progress, and page bookmarks. Guest data stays in the app’s SQLite database.
+
+Details and images use the installed engine. Covers and page files are local URIs from its session-aware download operation. A visible page loads first, then at most five subsequent pages are warmed using two workers. The shared image scheduler runs at most three network operations and gives visible pages priority. The automatic reading cache evicts old entries over 128 MiB or 900 files. Download explicitly from a chapter row to keep every page in the documents directory. A completed download opens offline after restart. Automatic cache filenames include a digest of each source URL and its page headers. Clearing this cache preserves explicit chapter snapshots. If a downloaded page is damaged, Repair download builds a new complete snapshot before replacing the old one.
+
+The app retains opaque source links and original wire IDs as strings. Portable manga and chapter keys use the source-scoped UTF-8 SHA-256 algorithm. Categories and bookmarks receive stable UUIDs. Local guest mode has no cloud account, backup transfer, tracking or translation controls.
+
+## Continuous integration
+
+`engine-release.yml` calls `mobile-app.yml` directly after a successful mobile SDK build. Both platforms resolve the same manifest digest. An unpublished CI candidate is resolved from the same workflow’s artifact. A publication build uses the immutable release URL. The workflows generate the native projects, build on GitHub, run a guest reading flow through the real engine, and keep the screenshots as Actions artifacts. The flow bookmarks a page, downloads its chapter, restarts and opens the downloaded page. Android also verifies that both emulator networks are disconnected during the restart; iOS checks that the durable chapter snapshot renders. Set the repository variable `NYORA_SMOKE_SOURCE` to a visible canonical source ID if needed. The default is `data:mangadex`. A source outage fails the reading gate.
+
+For distribution on the default branch, repository signing secrets must include `ANDROID_KEYSTORE_B64`, `ANDROID_KEY_ALIAS`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `APPLE_P12_B64`, `APPLE_P12_PASSWORD`, and `APPLE_PROFILE_B64`. A default-branch publication request reports missing signing inputs and still performs unsigned native verification. The workflow records a successful GitHub commit status for the app input revision and immutable SDK digest after both real reading flows pass. With signing unavailable, the watcher reuses this receipt until either input changes. Adding the signing inputs resumes publication. The Apple profile must cover the isolated identifier for ad hoc distribution. Device provisioning and store submission are external distribution steps. Keep signing materials out of cloud-run verification recipes.
+
+After both signed outputs and native smoke tests succeed, the publishing job stages an immutable draft with APK, IPA, the tested SDK lock and SHA-256 receipts. It fast-forwards the default branch with the tested lock and promotes the draft. Repository write access and branch rules allowing that lock commit are required. Retrying a draft uses the original verified build artifacts. The same commit records the paired app release tag in `nyora-mobile/release-receipt.json`. If the SDK already exists but the downstream release is missing or incomplete, the watcher dispatches only the app against that immutable SDK. A later app commit on the target branch requires a fresh build.
+
+### Source HTTP verification
+
+The Expo engine plugin option `allowHttpSources` supports catalogue-provided HTTP image hosts. Android uses system trust anchors. The release workflow inspects the compiled APK resource and iOS app plist with `tests/compiled-network.py`.
+
+On Ubuntu, install the emulator's audio client library with `sudo apt-get install --no-install-recommends libpulse0`. The headless QEMU binary loads `libpulse.so.0` even with audio disabled. Check the host library resolution with `ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | grep libpulse` before launching the emulator.
+
+For a disposable device smoke build, replace `nyora-mobile/index.js` in the verification checkout with `import './tests/http-image-probe';` and set `EXPO_PUBLIC_NYORA_HTTP_PROBE_URL` before Metro bundles the app. Serve the included icon with `python3 -m http.server 17892 --directory nyora-mobile/assets` on the runner. Use `http://10.0.2.2:17892/icon.png` on the Android emulator. On the iOS simulator map the qualified name `nyora-http-ci.test` to `127.0.0.1` in the runner's hosts file and use `http://nyora-http-ci.test:17892/icon.png`. After installation, run `maestro --device "$DEVICE" test nyora-mobile/tests/http-image.yaml`. Keep the server's HTTP 200 request log and the screenshot. The probe calls the real SDK, requires a file URI and waits for React Native to decode that file. The same disposable build can run the normal guest-reading and offline-restart flows. Production builds use the checked-in app entry.
+
+## Verified mobile baseline
+
+The [2 December 2026 verification report](../docs/superpowers/nyora-mobile-verification-2026-12-02.md) records the matched SDK, both native builds, real-source reading, saved-chapter restart and HTTP image decoding on Android and iOS. The report distinguishes shipping artifacts from disposable test builds and documents the remaining signing and merge steps.

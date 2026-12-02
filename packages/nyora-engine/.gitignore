@@ -1,0 +1,5 @@
+vendor
+.vendor-releases/
+node_modules/
+android/build/
+android/.gradle/

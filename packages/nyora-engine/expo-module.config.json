@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "podspecPath": "NyoraMobileEngine.podspec", "modules": ["NyoraEngineModule"] },
+  "android": { "modules": ["xyz.nyora.expo.NyoraEngineModule"] }
+}

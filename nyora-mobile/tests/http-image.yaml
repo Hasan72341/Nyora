@@ -1,0 +1,26 @@
+appId: xyz.nyora.reader.mobile
+---
+# Android must start with VIEW. A link sent during a launcher start can precede the JS listener.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - stopApp
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp
+- openLink: nyora-mobile://http-image-probe
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open in “Nyora”\?'
+    commands:
+      - tapOn: '^Open$'
+- extendedWaitUntil:
+    visible:
+      id: http-image-loaded
+    timeout: 30000
+- takeScreenshot: http-image
+- stopApp

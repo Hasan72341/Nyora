@@ -1,1 +1,4 @@
 build/
+.gradle/
+.kotlin/
+__pycache__/

@@ -1,0 +1,30 @@
+name: Prepare the locked Mobile native SDK and Expo projects
+description: Resolve and verify the JS and native SDK dependencies before generating one platform.
+inputs:
+  platform: { required: true, description: android or ios }
+  sdk-tag: { required: false, description: Upstream immutable release tag }
+  sdk-sha: { required: false, description: Upstream manifest SHA-256 }
+  candidate: { required: false, description: Set true for a same-run unpublished candidate, default: "false" }
+  token: { required: true, description: Read-only GitHub release access }
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: '22.23.2', cache: npm }
+    - run: npm ci --no-audit --no-fund
+      shell: bash
+    - if: inputs.candidate == 'true'
+      uses: actions/download-artifact@v4
+      with: { name: mobile-engine-sdk, path: sdk-candidate }
+    - run: npm run bootstrap -w nyora-mobile
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        SDK_TAG: ${{ inputs.sdk-tag }}
+        SDK_SHA: ${{ inputs.sdk-sha }}
+        SDK_CANDIDATE: ${{ inputs.candidate == 'true' && format('{0}/sdk-candidate', github.workspace) || '' }}
+    - run: npm run prebuild -w nyora-mobile -- --platform "$PLATFORM"
+      shell: bash
+      env:
+        CI: '1'
+        PLATFORM: ${{ inputs.platform }}

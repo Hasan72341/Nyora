@@ -7,8 +7,7 @@ import { dataDir, run } from './workspace.mjs';
  * finds the hosts by their workspace layout; a host whose overlay lags the engine hides or shows
  * sources no other host does, so the compiler regenerates them on `pin` and refuses on `check`.
  */
-export async function syncOverlays(workspace, { check = false, python = 'python3' } = {}) {
-  const data = dataDir(workspace, 'helper');
+export async function syncOverlays(workspace, { check = false, python = 'python3', data = dataDir(workspace, 'helper') } = {}) {
   const args = ['-I', 'tools/generate-overlays.py', ...(check ? ['--check'] : [])];
   const result = await run(python, args, { cwd: data, allowFailure: true });
   const text = (result.stdout + '\n' + result.stderr).trim();

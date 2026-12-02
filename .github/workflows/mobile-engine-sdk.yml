@@ -1,0 +1,134 @@
+name: Build mobile engine SDK
+on:
+  workflow_call:
+    inputs:
+      source_ref: { type: string, required: true }
+      host_ref: { type: string, default: 'feat/desktop-parity' }
+      compiler_ref: { type: string, default: '' }
+      publish: { type: boolean, default: false }
+    outputs:
+      tag:
+        value: ${{ jobs.package.outputs.tag }}
+      manifest_sha256:
+        value: ${{ jobs.package.outputs.manifest_sha256 }}
+    secrets:
+      HELPER_DEPLOY_KEY: { required: true }
+
+
+jobs:
+  pins:
+    runs-on: ubuntu-24.04
+    outputs:
+      source: ${{ steps.pin.outputs.source }}
+      host: ${{ steps.pin.outputs.host }}
+      compiler: ${{ steps.pin.outputs.compiler }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.compiler_ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyora-Manga/nyora-shared-datadriven
+          ref: ${{ inputs.host_ref }}
+          path: host
+          ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyora-Manga/nyora-data-driven
+          ref: ${{ inputs.source_ref }}
+          path: data
+          persist-credentials: false
+      - id: pin
+        run: |
+          {
+            echo "source=$(git -C data rev-parse HEAD)"
+            echo "host=$(git -C host rev-parse HEAD)"
+            echo "compiler=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test nyora-engine/tests/mobile-{sdk,bridge}.test.mjs
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r data/requirements-dev.txt
+      - run: NYORA_WORKSPACE="$PWD" node nyora-engine/bin/nyora-engine.mjs check --data "$PWD/data"
+  native:
+    needs: pins
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: android, runner: ubuntu-24.04 }
+          - { platform: ios, runner: macos-15 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.pins.outputs.compiler }}", persist-credentials: false }
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyora-Manga/nyora-shared-datadriven
+          ref: ${{ needs.pins.outputs.host }}
+          path: nyora-shared-datadriven
+          ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyora-Manga/nyora-data-driven
+          ref: ${{ needs.pins.outputs.source }}
+          path: nyora-shared-datadriven/data
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: 17 }
+      - run: node nyora-engine/bin/nyora-engine.mjs mobile build "${{ matrix.platform }}" --host "$PWD/nyora-shared-datadriven" --out "$RUNNER_TEMP/sdk" --jdk "$JAVA_HOME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-engine-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/sdk/*.aar*
+            ${{ runner.temp }}/sdk/*.zip*
+          if-no-files-found: error
+  package:
+    needs: [pins, native]
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.bundle.outputs.tag }}
+      manifest_sha256: ${{ steps.promote.outputs.sha || steps.bundle.outputs.manifest_sha256 }}
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.pins.outputs.compiler }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: mobile-engine-*, path: native, merge-multiple: true }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: bundle
+        env:
+          SOURCE: ${{ needs.pins.outputs.source }}
+          HOST: ${{ needs.pins.outputs.host }}
+          COMPILER: ${{ needs.pins.outputs.compiler }}
+        run: |
+          tag="mobile-sdk-${SOURCE}-${HOST}-${COMPILER}"
+          node nyora-engine/bin/nyora-engine.mjs mobile package --source-commit "$SOURCE" --host-commit "$HOST" --compiler-commit "$COMPILER" --android native/nyora-engine.aar --ios native/NyoraEngine.xcframework.zip --out release --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "manifest_sha256=$(jq -r .manifestSha256 release/engine-sdk.lock.json)" >> "$GITHUB_OUTPUT"
+          jq --arg url "file://$PWD/release/manifest.json" '.manifestUrl=$url' release/engine-sdk.lock.json > local-sdk.lock.json
+          node nyora-engine/bin/nyora-engine.mjs mobile resolve --lock local-sdk.lock.json --vendor "$RUNNER_TEMP/vendor"
+      - id: candidate
+        uses: actions/upload-artifact@v4
+        with: { name: mobile-engine-sdk, path: release, if-no-files-found: error }
+      - id: promote
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.bundle.outputs.tag }}
+          ASSET_ID: ${{ steps.candidate.outputs.artifact-id }}
+          SOURCE: ${{ needs.pins.outputs.source }}
+          HOST: ${{ needs.pins.outputs.host }}
+          COMPILER: ${{ needs.pins.outputs.compiler }}
+        run: |
+          sha=$(node nyora-engine/lib/mobile-publish.mjs release "$TAG" "$ASSET_ID" "$SOURCE" "$HOST" "$COMPILER")
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
