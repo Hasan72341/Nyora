@@ -135,13 +135,13 @@ function matchesInstallation(stage, current) {
     return readdirSync(stage).length === readdirSync(current).length;
   } catch { return false; }
 }
-export async function installSdk(lock, destination) {
+export async function installSdk(lock, destination, expectedPins = {}) {
   if (lock?.schemaVersion !== 1 || !sha.test(lock.manifestSha256)) throw Error('Invalid SDK lock');
   const url = new URL(lock.manifestUrl);
   const manifestBytes = await download(url);
   if (sha256(manifestBytes) !== lock.manifestSha256) throw Error('Manifest checksum mismatch');
   const manifest = JSON.parse(manifestBytes);
-  validatePins(manifest.provenance);
+  assertReleasePins(manifest.provenance, expectedPins);
   if (manifest.schemaVersion !== 1 || manifest.apiVersion !== 1) throw Error('Unsupported mobile engine API');
   for (const key of Object.keys(requirements)) {
     if (!isDeepStrictEqual(manifest[key], requirements[key])) throw Error('Incompatible SDK ' + key);
