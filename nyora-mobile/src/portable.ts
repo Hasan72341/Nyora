@@ -4,7 +4,7 @@ export type DataObject=Record<string,unknown>;
 export type StoredRecord={kind:string;id:string;body:DataObject;updated_at:string;deleted_at?:string|null};
 export type Snapshot={schemaVersion:1;records:StoredRecord[]};
 export type SyncRows=Record<string,DataObject[]>;
-const portableKinds=new Set(['library','history','bookmark','category','membership','titlePrefs','updates','sourcePrefs','preferences','tracking']);
+const portableKinds=new Set(['library','history','bookmark','category','membership','titlePrefs','updates','sourcePrefs','preferences','tracking','chapterRead']);
 const obj=(v:unknown):DataObject=>v&&typeof v==='object'&&!Array.isArray(v)?v as DataObject:{};
 const array=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
 const text=(v:unknown)=>typeof v==='string'?v:'';

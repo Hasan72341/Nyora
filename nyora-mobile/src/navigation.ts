@@ -8,7 +8,7 @@ export type Route=
  |{screen:'Search';query?:string;sourceIds?:string[]}
  |{screen:'Catalogue';section:string;title:string}
  |{screen:'Browser';url?:string}
- |{screen:'Browse';source:Source}
+ |{screen:'Browse';source:Source;query?:string}
  |{screen:'Details';manga:Title}
  |{screen:'Reader';ref:ChapterRef;page?:number};
 export type Open=(route:Route)=>void;

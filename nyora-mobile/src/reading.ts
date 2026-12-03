@@ -26,7 +26,7 @@ export function filterSources(
       (s) =>
         /^data:[a-z0-9][a-z0-9._-]*$/.test(s.id) &&
         (!s.isNsfw || options.adult) &&
-        (!options.lang || options.lang === s.lang) &&
+        (!options.lang || s.lang === 'all' || options.lang === s.lang) &&
         (s.name + ' ' + s.id).toLowerCase().includes(query),
     )
     .sort(

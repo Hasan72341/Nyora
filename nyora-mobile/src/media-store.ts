@@ -90,7 +90,7 @@ export function createMediaStore(
     if (!uri.startsWith('file://')) throw Error('The engine returned an invalid image file.');
     return new File(uri);
   }
-  async function image(key: string, source: string, descriptor?: Page, priority = 0) {
+  async function image(key: string, source: string, descriptor?: Page, priority = 0, retries = 1) {
     const fingerprint = descriptor ? descriptorHash(descriptor) : undefined;
     const prefix = key + '.' + (fingerprint ? fingerprint + '.' : '');
     const hit = mostRecent(prefix);
@@ -106,10 +106,9 @@ export function createMediaStore(
     const result = lane(priority, async () => {
       let temporary: NativeFile | undefined;
       try {
-        try {
-          temporary = await fetchTemporary(source, descriptor);
-        } catch {
-          temporary = await fetchTemporary(source, descriptor);
+        for (let attempt = 0; ; attempt++) {
+          try { temporary = await fetchTemporary(source, descriptor); break; }
+          catch (error) { if (attempt >= retries) throw error; }
         }
         await temporary.move(target);
         recent.set(name, { bytes: target.size, used: Date.now() });
@@ -166,7 +165,10 @@ export function createMediaStore(
     }
   }
   type Progress = (completed: number, total: number) => void;
-  async function writeChapter(ref: ChapterRef, onProgress: Progress, repair: boolean) {
+  type SaveOptions = { signal?: AbortSignal; retries?: number; concurrency?: number };
+  async function writeChapter(ref: ChapterRef, onProgress: Progress, repair: boolean, options: SaveOptions = {}) {
+    const check = () => { if (options.signal?.aborted) throw Error('Download paused.'); };
+    check();
     const id = store.chapterId(ref),
       previous = store.get('download', id);
     if (saving.has(id)) throw Error('This chapter is already downloading.');
@@ -182,26 +184,37 @@ export function createMediaStore(
       const { pages } = await engine.pages(ref.manga.sourceId, handle(ref.chapter), ref.chapter.branch);
       if (!pages.length) throw Error('This chapter has no pages.');
       onProgress(0, pages.length);
-      for (let i = 0; i < pages.length; i++) {
-        const dest = pageFile(stage, i);
-        if (repair) {
-          // A damaged snapshot must not be reconstructed from the same cached bytes.
-          await lane(4, async () => {
-            const tmp = await fetchTemporary(ref.manga.sourceId, pages[i]);
-            try {
-              await tmp.move(dest);
-            } finally {
-              if (tmp.uri !== dest.uri && tmp.exists) tmp.delete();
-            }
-          });
-        } else {
-          const uri = await image(id + '-' + i, ref.manga.sourceId, pages[i], 4);
-          await new File(uri).copy(dest);
+      let cursor = 0, completed = 0;
+      async function worker() {
+        while (cursor < pages.length) {
+          check();
+          const i = cursor++, dest = pageFile(stage, i);
+          if (repair) {
+            await lane(4, async () => {
+              let tmp: NativeFile | undefined;
+              for (let attempt=0; ; attempt++) {
+                check();
+                try { tmp = await fetchTemporary(ref.manga.sourceId, pages[i]); break; }
+                catch (error) { if (attempt >= (options.retries ?? 1)) throw error; }
+              }
+              try { check(); await tmp.move(dest); }
+              finally { if (tmp.uri !== dest.uri && tmp.exists) tmp.delete(); }
+            });
+          } else {
+            const uri = await image(id + '-' + i, ref.manga.sourceId, pages[i], 4, options.retries ?? 1);
+            check(); await new File(uri).copy(dest);
+          }
+          check(); onProgress(++completed, pages.length);
         }
-        onProgress(i + 1, pages.length);
       }
+      const workers=Array.from({length:Math.max(1,Math.min(4,options.concurrency ?? 1))},()=>worker());
+      const results=await Promise.allSettled(workers);
+      const failed=results.find((r):r is PromiseRejectedResult=>r.status==='rejected');
+      if(failed)throw failed.reason;
+      check();
       if (target.exists) target.delete();
       await stage.move(target);
+      check();
       store.saveDownload({ manga: ref.manga, chapter: ref.chapter, total: pages.length, folder });
       committed = true;
       if (previous) {
@@ -215,8 +228,8 @@ export function createMediaStore(
       saving.delete(id);
     }
   }
-  function saveChapter(ref: ChapterRef, progress: Progress) {
-    return writeChapter(ref, progress, false);
+  function saveChapter(ref: ChapterRef, progress: Progress, options?: SaveOptions) {
+    return writeChapter(ref, progress, false, options);
   }
   function repairChapter(ref: ChapterRef, progress: Progress) {
     return writeChapter(ref, progress, true);

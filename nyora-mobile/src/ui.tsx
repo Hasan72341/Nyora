@@ -354,7 +354,7 @@ export function Tile({ manga, open, id }: { manga: Title; open: () => void; id?:
       accessibilityRole="button"
       accessibilityLabel={manga.title}
       onPress={open}
-      style={{ flex: 1, gap: 7, maxWidth: '49%' }}
+      style={{ flex: 1, gap: 7, width: '100%' }}
     >
       <Cover manga={manga} />
       <Words lines={2}>{manga.title}</Words>
