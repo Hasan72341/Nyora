@@ -22,3 +22,8 @@ test('nested preferences and per-title overrides preserve unrelated settings and
  assert.equal(next.reader.mode,'RTL');assert.equal(next.reader.fit,'height');
  assert.equal(next.reader.webtoonWidth,60);assert.equal(next.reader.autoScrollLevel,10);assert.equal(next.gridSize,'S');
 });
+
+test('choosing a reading language keeps multilingual native sources available',async()=>{
+ const {filterSources}=await import('../src/reading.ts');const sources=[{id:'data:mangadex',name:'MangaDex',lang:'all'},{id:'data:english',name:'English',lang:'en'},{id:'data:spanish',name:'Spanish',lang:'es'}];
+ assert.deepEqual(filterSources(sources,{lang:'en',adult:false,query:'',pins:[]}).map(x=>x.id).sort(),['data:english','data:mangadex']);
+});
