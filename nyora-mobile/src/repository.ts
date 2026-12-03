@@ -172,7 +172,10 @@ export class Repository {
     return this.db
       .getAllSync<{
         body: string;
-      }>("SELECT body FROM records WHERE kind=? AND deleted_at IS NULL ORDER BY updated_at DESC,rowid DESC", kind)
+      }>(
+        "SELECT body FROM records WHERE kind=? AND deleted_at IS NULL ORDER BY updated_at DESC,rowid DESC",
+        kind,
+      )
       .map((r) => JSON.parse(r.body));
   }
   private put<K extends keyof Entities>(

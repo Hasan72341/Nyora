@@ -51,7 +51,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v4
         with: { distribution: zulu, java-version: '17' }
-      - run: ./gradlew jvmTest --tests com.nyora.ios.engine.NativeBrowseFiltersTest --stacktrace
+      - run: ./gradlew jvmTest --tests com.nyora.ios.engine.NativeBrowseFiltersTest -Dorg.gradle.jvmargs=-Xmx2g -Dkotlin.daemon.jvm.options=-Xmx3g --max-workers=2 --stacktrace
   behaviour:
     outputs:
       signing_ready: ${{ steps.distribution.outputs.ready || 'false' }}

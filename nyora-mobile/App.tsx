@@ -6,308 +6,356 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import {
-  AccessibilityInfo,
-  Animated,
+  AppState,
   BackHandler,
-  Easing,
   Pressable,
   StatusBar,
-  StyleSheet,
   View,
   useColorScheme,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { store } from "./src/device";
-import { BrowseSource, Discover, Sources } from "./src/content";
+import { BrowseSource, GlobalSearch, Sources } from "./src/content";
+import { Discover, Catalogue } from "./src/discovery";
+import { Library } from "./src/library";
 import {
-  About,
   Collections,
-  Library,
-  Settings,
-  TitleDetails,
-} from "./src/shelf";
+  LocalLibrary,
+  Stats,
+  UpdatesScreen,
+} from "./src/collections";
+import { TitleDetails, About } from "./src/shelf";
+import { Settings, SettingsSection } from "./src/settings";
 import { Reader } from "./src/reader";
+import { Welcome } from "./src/welcome";
+import { Browser } from "./src/browser";
+import { account } from "./src/services";
+import { refreshLibraryUpdates } from "./src/updates-service";
+import "./src/downloads";
 import {
   Brand,
   Button,
   Icon,
-  Screen,
+  Sheet,
+  TextScale,
   Theme,
   Words,
   dark,
   light,
   s,
-  useColors,
 } from "./src/ui";
 import type { Route, Tab } from "./src/navigation";
-
-const tabs: Tab[] = ["Library", "Discover", "Sources", "Settings"];
-function Welcome() {
-  const t = useColors(),
-    slide = useRef(new Animated.Value(0)).current;
-  const [motion, setMotion] = useState(false);
-  useEffect(() => {
-    let current = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (current) setMotion(!reduce);
-    });
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", (v) =>
-      setMotion(!v),
-    );
-    return () => {
-      current = false;
-      sub.remove();
-    };
-  }, []);
-  useEffect(() => {
-    if (!motion) return;
-    const animation = Animated.loop(
-      Animated.timing(slide, {
-        toValue: 1,
-        duration: 4600,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [motion, slide]);
-  return (
-    <View style={{ flex: 1, justifyContent: "center" }}>
-      {motion && (
-        <View
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-          style={StyleSheet.absoluteFill}
-        >
-          <Animated.View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                transform: [
-                  {
-                    translateY: slide.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-90, 30],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            {Array.from({ length: 22 }, (_, i) => (
-              <View
-                key={i}
-                style={{
-                  position: "absolute",
-                  width: 1,
-                  height: 14 + (i % 4) * 5,
-                  left: (((i * 37) % 100) + "%") as `${number}%`,
-                  top: (((i * 13) % 100) + "%") as `${number}%`,
-                  backgroundColor: t.rose,
-                  opacity: 0.13,
-                }}
-              />
-            ))}
-          </Animated.View>
-        </View>
-      )}
-      <Screen>
-        <View style={{ paddingTop: 46, gap: 22 }}>
-          <Brand size={34} />
-          <Words kind="hero">Read like the world can wait.</Words>
-          <Words color={t.muted}>
-            Find a title, keep it on your shelf, and pick up where you left off.
-          </Words>
-        </View>
-        <View
-          style={[
-            s.panel,
-            { marginTop: 25, borderColor: t.line, backgroundColor: t.canvas },
-          ]}
-        >
-          <Words kind="subtitle">Your reading shelf</Words>
-          <Words kind="small">
-            Favourites, bookmarks and downloaded chapters stay on this device.
-          </Words>
-          <Button
-            id="continue-guest"
-            label="Continue as guest"
-            primary
-            onPress={() => store.setPreferences({ onboarded: true })}
-          />
-        </View>
-      </Screen>
-    </View>
-  );
-}
+const tabs: Tab[] = ["Library", "Discover", "Sources", "Updates", "Settings"];
 function Shell() {
-  useSyncExternalStore(store.subscribe, store.snapshot);
+  const revision = useSyncExternalStore(store.subscribe, store.snapshot);
+  useSyncExternalStore(account.subscribe, account.snapshot);
   const scheme = useColorScheme(),
-    prefs = store.preferences;
-  const t = (
-    prefs.theme === "System" ? scheme === "dark" : prefs.theme === "Dark"
-  )
-    ? dark
-    : light;
-  const [routes, setRoutes] = useState<Route[]>([{ screen: "Library" }]);
-  const route = routes[routes.length - 1];
+    prefs = store.preferences,
+    t = (prefs.theme === "System" ? scheme === "dark" : prefs.theme === "Dark")
+      ? dark
+      : light;
+  const [routes, setRoutes] = useState<Route[]>([{ screen: "Library" }]),
+    [drawer, setDrawer] = useState(false);
+  const route = routes[routes.length - 1],
+    syncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    ready = useRef(false);
   const open = useCallback((next: Route) => {
-    if (tabs.includes(next.screen as Tab)) setRoutes([next]);
-    else setRoutes((stack) => [...stack, next]);
-  }, []);
-  const back = useCallback(
-    () => setRoutes((stack) => (stack.length > 1 ? stack.slice(0, -1) : stack)),
-    [],
-  );
+      if (tabs.includes(next.screen as Tab)) setRoutes([next]);
+      else
+        setRoutes((stack) =>
+          next.screen === "Reader" && stack.at(-1)?.screen === "Reader"
+            ? [...stack.slice(0, -1), next]
+            : [...stack, next],
+        );
+    }, []),
+    back = useCallback(
+      () =>
+        setRoutes((stack) => (stack.length > 1 ? stack.slice(0, -1) : stack)),
+      [],
+    );
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (drawer) {
+        setDrawer(false);
+        return true;
+      }
       if (routes.length === 1) return false;
       back();
       return true;
     });
     return () => sub.remove();
-  }, [routes.length, back]);
-  function content(route: Route) {
-    switch (route.screen) {
+  }, [routes.length, drawer, back]);
+  useEffect(() => {
+    async function activate() {
+      if (store.preferences.autoSync && account.status().isAuthenticated)
+        await account.sync().catch(() => {});
+      if (store.preferences.autoUpdates)
+        await refreshLibraryUpdates().catch(() => {});
+    }
+    account.load().then(() => {
+      ready.current = true;
+      activate();
+    });
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active" && ready.current) activate();
+    });
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (
+      !ready.current ||
+      !prefs.autoSync ||
+      !account.status().isAuthenticated ||
+      account.status().syncing
+    )
+      return;
+    clearTimeout(syncTimer.current);
+    syncTimer.current = setTimeout(() => account.sync().catch(() => {}), 5000);
+    return () => clearTimeout(syncTimer.current);
+  }, [revision, prefs.autoSync]);
+  function content(item: Route) {
+    switch (item.screen) {
       case "Library":
         return <Library open={open} />;
       case "Discover":
         return <Discover open={open} />;
       case "Sources":
         return <Sources open={open} />;
+      case "Updates":
+        return <UpdatesScreen open={open} />;
       case "Settings":
         return <Settings open={open} />;
+      case "SettingsSection":
+        return <SettingsSection section={item.section} open={open} />;
       case "About":
         return <About />;
+      case "Stats":
+        return <Stats />;
+      case "Local":
+        return <LocalLibrary open={open} />;
       case "History":
       case "Bookmarks":
       case "Downloads":
-        return <Collections screen={route.screen} open={open} />;
+        return <Collections screen={item.screen} open={open} />;
       case "Browse":
         return (
           <BrowseSource
-            key={route.source.id}
-            source={route.source}
+            key={item.source.id}
+            source={item.source}
+            initialQuery={item.query}
             open={open}
           />
         );
+      case "Search":
+        return (
+          <GlobalSearch
+            key={(item.query || "") + (item.sourceIds || []).join()}
+            initialQuery={item.query}
+            sourceIds={item.sourceIds}
+            open={open}
+          />
+        );
+      case "Catalogue":
+        return (
+          <Catalogue section={item.section} title={item.title} open={open} />
+        );
+      case "Browser":
+        return <Browser initialURL={item.url} />;
       case "Details":
         return (
           <TitleDetails
-            key={store.titleId(route.manga)}
-            manga={route.manga}
+            key={store.titleId(item.manga)}
+            manga={item.manga}
             open={open}
           />
         );
       case "Reader":
         return (
           <Reader
-            key={store.chapterId(route.ref)}
-            chapter={route.ref}
-            start={route.page}
+            key={store.chapterId(item.ref)}
+            chapter={item.ref}
+            start={item.page}
             back={back}
+            open={open}
           />
         );
     }
   }
-  const shell = prefs.onboarded && route.screen !== "Reader";
+  const shell = prefs.onboarded && route.screen !== "Reader",
+    unseen = store.list("updates").reduce((n, u) => n + u.chapters.length, 0);
   return (
     <Theme.Provider value={t}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: t.paper }}>
-        <StatusBar barStyle={t === dark ? "light-content" : "dark-content"} />
-        {shell && (
-          <View
-            style={[
-              s.inline,
-              {
-                height: 50,
-                borderBottomWidth: 1,
-                borderColor: t.line,
-                paddingHorizontal: 18,
-                justifyContent: "space-between",
-              },
-            ]}
-          >
-            {routes.length > 1 ? (
+      <TextScale.Provider
+        value={prefs.uiScale === "S" ? 0.92 : prefs.uiScale === "L" ? 1.12 : 1}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: t.paper }}>
+          <StatusBar barStyle={t === dark ? "light-content" : "dark-content"} />
+          {shell && (
+            <View
+              style={[
+                s.inline,
+                {
+                  height: 56,
+                  borderBottomWidth: 1,
+                  borderColor: t.line,
+                  paddingHorizontal: 16,
+                  justifyContent: "space-between",
+                },
+              ]}
+            >
+              <View style={[s.inline, { flex: 1 }]}>
+                {routes.length > 1 && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
+                    hitSlop={12}
+                    onPress={back}
+                  >
+                    <Icon name="Back" color={t.ink} />
+                  </Pressable>
+                )}
+                <Brand size={23} />
+              </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Back"
-                hitSlop={12}
-                onPress={back}
+                accessibilityLabel="Search"
+                testID="global-search"
+                hitSlop={10}
+                onPress={() => open({ screen: "Search" })}
               >
-                <Icon name="Back" color={t.ink} />
+                <Icon name="Search" color={t.ink} />
               </Pressable>
-            ) : null}
-            <Brand size={24} />
-            {routes.length > 1 && <View style={{ width: 20 }} />}
-          </View>
-        )}
-        <View style={{ flex: 1 }}>
-          {prefs.onboarded ? (
-            routes.map((item, index) => (
-              <View
-                key={index + "-" + item.screen}
-                style={{
-                  flex: 1,
-                  display: index === routes.length - 1 ? "flex" : "none",
-                }}
-                accessibilityElementsHidden={index !== routes.length - 1}
-                importantForAccessibility={
-                  index === routes.length - 1 ? "auto" : "no-hide-descendants"
-                }
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Menu"
+                testID="open-menu"
+                hitSlop={10}
+                onPress={() => setDrawer(true)}
               >
-                {content(item)}
-              </View>
-            ))
-          ) : (
-            <Welcome />
+                <Icon name="Menu" color={t.ink} />
+              </Pressable>
+            </View>
           )}
-        </View>
-        {shell && (
-          <View
-            style={{
-              flexDirection: "row",
-              padding: 6,
-              marginHorizontal: 12,
-              marginVertical: 6,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: t.line,
-              backgroundColor: t.canvas,
-            }}
-          >
-            {tabs.map((tab) => {
-              const selected = routes[0].screen === tab;
-              return (
-                <Pressable
-                  key={tab}
-                  accessibilityRole="tab"
-                  accessibilityLabel={tab}
-                  accessibilityState={{ selected }}
-                  testID={"tab-" + tab}
-                  onPress={() => setRoutes([{ screen: tab }])}
+          <View style={{ flex: 1 }}>
+            {prefs.onboarded ? (
+              routes.map((item, index) => (
+                <View
+                  key={index + "-" + item.screen}
                   style={{
                     flex: 1,
-                    minHeight: 48,
-                    gap: 2,
-                    justifyContent: "center",
-                    alignItems: "center",
-                    borderRadius: 7,
-                    backgroundColor: selected ? t.tint : t.canvas,
+                    display: index === routes.length - 1 ? "flex" : "none",
                   }}
+                  accessibilityElementsHidden={index !== routes.length - 1}
+                  importantForAccessibility={
+                    index === routes.length - 1 ? "auto" : "no-hide-descendants"
+                  }
                 >
-                  <Icon name={tab} color={selected ? t.rose : t.muted} />
-                  <Words kind="label" color={selected ? t.ink : t.muted}>
-                    {tab}
-                  </Words>
-                </Pressable>
-              );
-            })}
+                  {content(item)}
+                </View>
+              ))
+            ) : (
+              <Welcome />
+            )}
           </View>
-        )}
-      </SafeAreaView>
+          {shell && (
+            <View
+              style={{
+                flexDirection: "row",
+                paddingTop: 5,
+                borderTopWidth: 1,
+                borderColor: t.line,
+                backgroundColor: t.canvas,
+              }}
+            >
+              {tabs.map((tab) => {
+                const selected = routes[0].screen === tab;
+                return (
+                  <Pressable
+                    key={tab}
+                    accessibilityRole="tab"
+                    accessibilityLabel={tab}
+                    accessibilityState={{ selected }}
+                    testID={"tab-" + tab}
+                    onPress={() => setRoutes([{ screen: tab }])}
+                    style={{
+                      flex: 1,
+                      minHeight: 54,
+                      gap: 4,
+                      justifyContent: "center",
+                      alignItems: "center",
+                    }}
+                  >
+                    <View>
+                      <Icon
+                        name={tab}
+                        color={selected ? t.rose : t.muted}
+                        size={19}
+                      />
+                      {tab === "Updates" && unseen > 0 && (
+                        <View
+                          style={{
+                            position: "absolute",
+                            right: -7,
+                            top: -4,
+                            width: 6,
+                            height: 6,
+                            borderRadius: 3,
+                            backgroundColor: t.rose,
+                          }}
+                        />
+                      )}
+                    </View>
+                    <Words
+                      kind="small"
+                      color={selected ? t.rose : t.muted}
+                      style={{ fontSize: 10 }}
+                    >
+                      {tab}
+                    </Words>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+          <Sheet visible={drawer} close={() => setDrawer(false)} title="Nyora">
+            <Words kind="small">
+              {account.status().isAuthenticated
+                ? account.status().email
+                : "Reading as a guest"}
+            </Words>
+            {(
+              [
+                "Library",
+                "Discover",
+                "Sources",
+                "Updates",
+                "History",
+                "Bookmarks",
+                "Downloads",
+                "Stats",
+                "Local",
+                "Browser",
+                "Settings",
+              ] as const
+            ).map((screen) => (
+              <Button
+                key={screen}
+                label={
+                  screen === "Local"
+                    ? "Local library"
+                    : screen === "Browser"
+                      ? "Explore the web"
+                      : screen
+                }
+                onPress={() => {
+                  setDrawer(false);
+                  open({ screen });
+                }}
+              />
+            ))}
+          </Sheet>
+        </SafeAreaView>
+      </TextScale.Provider>
     </Theme.Provider>
   );
 }

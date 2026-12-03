@@ -50,6 +50,7 @@ export const light = {
   danger: "#8F2F43",
 };
 export const Theme = createContext(dark);
+export const TextScale = createContext(1);
 export const useColors = () => useContext(Theme);
 const serif = Platform.select({ ios: "Georgia", default: "serif" });
 const mono = Platform.select({ ios: "Menlo", default: "monospace" });
@@ -69,12 +70,17 @@ export function Words({
   center?: boolean;
   style?: import("react-native").StyleProp<import("react-native").TextStyle>;
 }) {
-  const t = useColors();
+  const t = useColors(),
+    scale = useContext(TextScale);
   return (
     <Text
       numberOfLines={lines}
       style={[
         text[kind],
+        {
+          fontSize: text[kind].fontSize * scale,
+          lineHeight: text[kind].lineHeight * scale,
+        },
         {
           color:
             color ?? (kind === "small" || kind === "label" ? t.muted : t.ink),

@@ -80,6 +80,12 @@ export async function importComics(): Promise<number> {
       photos.reduce((n, a) => n + (a.size || 0), 0) > 256 * 1024 * 1024
     )
       throw Error("Choose fewer than 1,000 images and 256 MB.");
+    const photoBytes = photos.map((a) => new File(a.uri).size);
+    if (
+      photoBytes.some((n) => n > 25 * 1024 * 1024) ||
+      photoBytes.reduce((a, b) => a + b, 0) > 256 * 1024 * 1024
+    )
+      throw Error("Choose images under 25 MB each and 256 MB total.");
     await save(
       photos.length === 1 ? photos[0].name : "Imported comic",
       photos.map((a) => ({ name: a.name, uri: a.uri })),
