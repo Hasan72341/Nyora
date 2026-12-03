@@ -121,7 +121,9 @@ export class Repository {
       | undefined;
     if (legacy?.onboarded && !("installedSources" in legacy))
       this.setPreferences({
-        installedSources: ["data:mangadex"],
+        installedSources: [
+          ...new Set(["data:mangadex", ...(legacy.pins || [])]),
+        ],
         pins: legacy.pins?.length ? legacy.pins : ["data:mangadex"],
       });
   }
