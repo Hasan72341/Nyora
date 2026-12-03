@@ -75,6 +75,16 @@ export function createTrackerClient(options: {
       id: string,
       patch: { progress?: number; status?: string; score?: number },
     ) => {
+      if (
+        patch.progress != null &&
+        (!Number.isFinite(patch.progress) || patch.progress < 0)
+      )
+        throw Error("Enter valid chapter progress.");
+      if (
+        patch.score != null &&
+        (!Number.isFinite(patch.score) || patch.score < 0 || patch.score > 1)
+      )
+        throw Error("Enter a score between 0 and 10.");
       const params = new URLSearchParams({ mediaId: id });
       if (patch.progress != null)
         params.set("progress", String(Math.max(0, patch.progress)));

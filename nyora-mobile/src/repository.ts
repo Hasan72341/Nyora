@@ -77,6 +77,7 @@ export type TrackerLink = {
   title?: string;
   status?: string;
   progress?: number;
+  score?: number;
 };
 export type Entities = {
   preferences: Preferences;

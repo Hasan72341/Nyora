@@ -189,7 +189,8 @@ export function TitleTracking({ manga }: { manga: Title }) {
     [results, setResults] = useState<TrackerResult[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [progress, setProgress] = useState("");
+    [progress, setProgress] = useState(""),
+    [score, setScore] = useState("");
   const links = store
     .list("tracking")
     .filter((l) => store.titleId(l.manga) === store.titleId(manga));
@@ -235,6 +236,41 @@ export function TitleTracking({ manga }: { manga: Title }) {
             placeholder={"Progress: " + (link.progress || 0)}
             keyboardType="numeric"
           />
+          <Field
+            value={score}
+            change={setScore}
+            placeholder={"Score (0–10): " + (link.score || 0) * 10}
+            keyboardType="numeric"
+          />
+          <Button
+            compact
+            label="Refresh tracker state"
+            onPress={async () => {
+              try {
+                const state = await trackerClient.state(
+                  link.tracker,
+                  link.remoteId,
+                );
+                if (!state.linked)
+                  throw Error(
+                    "Choose a reading status to add this title to your tracker.",
+                  );
+                store.save(
+                  "tracking",
+                  link.tracker + "|" + store.titleId(manga),
+                  {
+                    ...link,
+                    status: state.status,
+                    progress: state.progress,
+                    score: state.score,
+                  },
+                );
+                setError("");
+              } catch (e) {
+                setError(failure(e));
+              }
+            }}
+          />
           <View style={s.wrap}>
             {["reading", "completed", "on_hold", "dropped", "plan_to_read"].map(
               (status) => (
@@ -247,6 +283,7 @@ export function TitleTracking({ manga }: { manga: Title }) {
                     try {
                       await trackerClient.update(link.tracker, link.remoteId, {
                         status,
+                        ...(score !== "" ? { score: Number(score) / 10 } : {}),
                         ...(progress !== ""
                           ? { progress: Number(progress) }
                           : {}),
@@ -257,6 +294,9 @@ export function TitleTracking({ manga }: { manga: Title }) {
                         {
                           ...link,
                           status,
+                          ...(score !== ""
+                            ? { score: Number(score) / 10 }
+                            : {}),
                           ...(progress !== ""
                             ? { progress: Number(progress) }
                             : {}),

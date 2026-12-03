@@ -456,6 +456,7 @@ export function toSyncRows(snapshot: Snapshot, owner: string): SyncRows {
         title: m.title,
         status: b.status || "",
         last_read_chapter: b.progress || 0,
+        score: b.score || 0,
       });
   }
   for (const [id, r] of latestHistory) {
@@ -682,6 +683,7 @@ export function mergeSyncRows(
           remoteId: r.remote_id,
           status: r.status,
           progress: r.last_read_chapter,
+          score: r.score,
         },
         r,
       );
