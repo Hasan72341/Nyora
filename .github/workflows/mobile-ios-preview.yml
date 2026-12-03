@@ -1,0 +1,50 @@
+name: Prepare Nyora for the local iOS simulator
+on:
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        type: string
+        default: main
+        description: App revision to open locally
+      build_number:
+        type: string
+        default: '96252722'
+        description: Native preview build number
+permissions: { contents: read }
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      CI: '1'
+      NYORA_BUILD_NUMBER: ${{ inputs.build_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.app_ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-mobile
+        with:
+          platform: ios
+          token: ${{ github.token }}
+      - run: cd nyora-mobile/ios && pod install
+      - name: Build the arm64 simulator app
+        working-directory: nyora-mobile
+        run: |
+          xcodebuild -workspace ios/Nyora.xcworkspace -scheme Nyora \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
+      - name: Archive the simulator app and its input receipt
+        run: |
+          mkdir -p simulator-preview
+          tar -czf simulator-preview/Nyora-simulator.tar.gz \
+            -C nyora-mobile/build/simulator/Build/Products/Release-iphonesimulator Nyora.app
+          cp nyora-mobile/engine-sdk.lock.json simulator-preview/
+          git rev-parse HEAD > simulator-preview/app-commit.txt
+          shasum -a 256 simulator-preview/Nyora-simulator.tar.gz > simulator-preview/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nyora-ios-simulator
+          path: simulator-preview
+          if-no-files-found: error
