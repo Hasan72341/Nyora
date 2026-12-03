@@ -524,6 +524,8 @@ function Pages({
                             prefs.hue !== 0) && (
                             <AIPage
                               uri={uri}
+                              sourceId={chapter.manga.sourceId}
+                              chapterLanguage={chapter.chapter.branch}
                               title={chapter.manga.title}
                               preferences={
                                 experimental

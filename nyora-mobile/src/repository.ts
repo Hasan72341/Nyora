@@ -430,7 +430,11 @@ export class Repository {
     this.changed();
   }
   record(ref: ChapterRef, page: number, total: number) {
-    if (this.preferences.incognito) return;
+    if (
+      this.preferences.incognito ||
+      (this.preferences.noNsfwHistory && ref.manga.isNsfw)
+    )
+      return;
     const point = progressAt(page, total);
     if (!point) return;
     this.put("history", this.chapterId(ref), {

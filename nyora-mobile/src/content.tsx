@@ -619,6 +619,7 @@ export function GlobalSearch({
     return ids ? all.filter((s) => ids.includes(s.id)) : all;
   }
   async function search() {
+    if (busy) return;
     const q = query.trim(),
       sources = candidates();
     if (!q) return;

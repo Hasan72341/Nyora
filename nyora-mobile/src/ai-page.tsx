@@ -1,12 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { File } from "expo-file-system";
+import { credentials } from "./services";
+import { store } from "./device";
+import { engine } from "./engine";
 import { WebView } from "react-native-webview";
 import type { ReaderPreferences } from "./parity";
 import { failure } from "./ui";
 const bridge = "https://web.nyora.xyz/mobile-ai.html";
 export function AIPage({
   uri,
+  sourceId,
+  chapterLanguage,
   title,
   preferences,
   ocr,
@@ -15,6 +20,8 @@ export function AIPage({
   fit,
 }: {
   uri: string;
+  sourceId: string;
+  chapterLanguage?: string;
   title: string;
   preferences: ReaderPreferences;
   ocr: boolean;
@@ -30,6 +37,10 @@ export function AIPage({
   const callbacks = useRef({ onText, onStatus });
   callbacks.current = { onText, onStatus };
   const options = JSON.stringify({
+    aiProvider: store.preferences.aiProvider,
+    aiEndpoint: store.preferences.aiEndpoint,
+    aiModel: store.preferences.aiModel,
+    aiFandom: store.preferences.aiFandom,
     translate: preferences.translate,
     colorize: preferences.colorize,
     source: preferences.translateFrom,
@@ -52,6 +63,27 @@ export function AIPage({
       if (file.size > 25 * 1024 * 1024)
         throw Error("This page is too large for experimental processing.");
       const data = await file.base64();
+      const parsed = JSON.parse(options);
+      const apiKey = parsed.translate
+        ? await credentials.get("nyora.ai-key")
+        : "";
+      parsed.ai = {
+        provider: parsed.aiProvider,
+        endpoint: parsed.aiEndpoint,
+        model: parsed.aiModel,
+        fandom: parsed.aiFandom,
+        apiKey: apiKey || "",
+      };
+      if (parsed.source === "auto") {
+        const catalogue = await engine.catalogue(),
+          lang = catalogue.entries.find((s) => s.id === sourceId)?.lang;
+        parsed.source = [
+          chapterLanguage,
+          lang,
+          store.preferences.lang,
+          "ja",
+        ].find((value) => ["ja", "ko", "zh", "en"].includes(value || ""));
+      }
       if (!live) return;
       const mime = data.startsWith("iVBOR")
         ? "image/png"
@@ -68,7 +100,7 @@ export function AIPage({
           type: "process",
           image: "data:" + mime + ";base64," + data,
           title,
-          options: JSON.parse(options),
+          options: parsed,
         }),
       );
     })().catch((e) => {
@@ -81,7 +113,7 @@ export function AIPage({
         JSON.stringify({ version: 1, type: "cancel", id }),
       );
     };
-  }, [uri, title, options, ready]);
+  }, [uri, title, options, ready, sourceId, chapterLanguage]);
   return (
     <View
       pointerEvents="none"

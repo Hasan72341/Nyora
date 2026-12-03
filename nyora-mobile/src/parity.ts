@@ -39,6 +39,7 @@ export type MobilePreferences = {
   showCardTitles: boolean;
   reduceMotion: boolean;
   incognito: boolean;
+  noNsfwHistory: boolean;
   experimental: boolean;
   searchScope: "installed" | "pinned" | "all";
   reader: ReaderPreferences;
@@ -50,6 +51,7 @@ export type MobilePreferences = {
   };
   autoSync: boolean;
   autoUpdates: boolean;
+  aiFandom: boolean;
   aiProvider: "openai" | "anthropic";
   aiEndpoint: string;
   aiModel: string;
@@ -93,12 +95,14 @@ export const defaultPreferences: MobilePreferences = {
   showCardTitles: true,
   reduceMotion: false,
   incognito: false,
+  noNsfwHistory: false,
   experimental: false,
   searchScope: "installed",
   reader: defaultReader,
   download: { chapters: 2, pages: 2, retries: 2, format: "cbz" },
   autoSync: false,
   autoUpdates: false,
+  aiFandom: false,
   aiProvider: "openai",
   aiEndpoint: "",
   aiModel: "",

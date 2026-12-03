@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
-import { Alert, Linking, View } from "react-native";
+import { Alert, View } from "react-native";
 import Slider from "@react-native-community/slider";
 import { store } from "./device";
 import { account, credentials } from "./services";
@@ -329,7 +329,8 @@ export function SettingsSection({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [bytes, setBytes] = useState(cacheUsage),
-    [key, setKey] = useState("");
+    [key, setKey] = useState(""),
+    [notice, setNotice] = useState("");
   useEffect(() => {
     if (section === "translation")
       credentials
@@ -457,6 +458,7 @@ export function SettingsSection({
             values={[
               ["", "All languages"],
               ["en", "English"],
+              ["auto", "Auto (source language)"],
               ["ja", "Japanese"],
               ["ko", "Korean"],
               ["zh", "Chinese"],
@@ -570,6 +572,11 @@ export function SettingsSection({
             sub="Do not record new reading history or send tracker progress."
             value={prefs.incognito}
             change={(incognito) => patch({ incognito })}
+          />
+          <SwitchRow
+            title="Do not save adult reading history"
+            value={prefs.noNsfwHistory}
+            change={(noNsfwHistory) => patch({ noNsfwHistory })}
           />
           <Row
             title="Reading cache"
@@ -685,6 +692,61 @@ export function SettingsSection({
             value={prefs.reader.lettering}
             change={(lettering) => reader({ lettering })}
           />
+          <Words kind="label">Optional AI refinement</Words>
+          <Words kind="small">
+            Uses your provider’s API key to improve page translations. The key
+            stays in secure storage on this device and is excluded from backups.
+          </Words>
+          <Choices
+            label="Provider"
+            value={prefs.aiProvider}
+            values={[
+              ["openai", "OpenAI compatible"],
+              ["anthropic", "Anthropic compatible"],
+            ]}
+            change={(aiProvider) => patch({ aiProvider })}
+          />
+          <Field
+            placeholder="HTTPS API endpoint (blank for provider default)"
+            value={prefs.aiEndpoint}
+            change={(aiEndpoint) => patch({ aiEndpoint })}
+          />
+          <Field
+            placeholder="Model (blank for provider default)"
+            value={prefs.aiModel}
+            change={(aiModel) => patch({ aiModel })}
+          />
+          <Field
+            placeholder="API key"
+            secure
+            value={key}
+            change={(value) => {
+              setKey(value);
+              setNotice("");
+            }}
+          />
+          <Button
+            label="Save API key"
+            disabled={busy}
+            onPress={() =>
+              run(async () => {
+                if (key.trim())
+                  await credentials.set("nyora.ai-key", key.trim());
+                else await credentials.remove("nyora.ai-key");
+                setNotice(
+                  key.trim()
+                    ? "API key saved on this device."
+                    : "API key removed.",
+                );
+              })
+            }
+          />
+          <SwitchRow
+            title="Fetch series context"
+            sub="Use public series metadata and character names to help translation."
+            value={prefs.aiFandom}
+            change={(aiFandom) => patch({ aiFandom })}
+          />
           <Field
             placeholder="Speech language (for example en-US)"
             value={prefs.reader.speechLanguage}
@@ -718,6 +780,7 @@ export function SettingsSection({
           />
         </>
       )}
+      {!!notice && <Words kind="small">{notice}</Words>}
       {!!error && <Problem message={error} />}
     </Screen>
   );
