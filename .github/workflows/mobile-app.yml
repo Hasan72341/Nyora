@@ -17,6 +17,7 @@ on:
       APPLE_PROFILE_B64: { required: false }
   workflow_dispatch:
     inputs:
+      sdk_contract_ref: { type: string, description: Optional shared Kotlin commit for source-filter contract tests }
       sdk_tag: { type: string, description: Existing immutable SDK release tag }
       manifest_sha256: { type: string, description: SHA-256 of its published manifest }
       publish: { type: boolean, default: false, description: Publish signed artifacts from the committed SDK lock }
@@ -32,6 +33,25 @@ env:
   CI: '1'
   NYORA_SMOKE_SOURCE: ${{ vars.NYORA_SMOKE_SOURCE || 'data:mangadex' }}
 jobs:
+  sdk_contract:
+    if: inputs.sdk_contract_ref != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyora-Manga/nyora-shared-datadriven
+          ref: ${{ inputs.sdk_contract_ref }}
+          ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyora-Manga/nyora-data-driven
+          ref: a5640d5475897bc99d5797d51c410005aad7cf50
+          path: data
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: '17' }
+      - run: ./gradlew jvmTest --tests com.nyora.ios.engine.NativeBrowseFiltersTest --stacktrace
   behaviour:
     outputs:
       signing_ready: ${{ steps.distribution.outputs.ready || 'false' }}
