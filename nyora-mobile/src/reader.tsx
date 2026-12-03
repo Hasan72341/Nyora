@@ -1,11 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { FlatList, Image, Pressable, View, useWindowDimensions } from 'react-native';
-import { finishImage, resolveImage, type ImageCells } from './decode';
-import { store } from './device';
-import { openChapter, readPage, invalidatePage, repairChapter, type ChapterPages } from './media';
-import { hydrateWindow, type ChapterRef, type Mode } from './reading';
-import { useLoad } from './content';
-import { Button, VerifySource, Loading, Problem, Words, failure, s, useColors } from './ui';
+import React, { useEffect, useRef, useState } from "react";
+import {
+  FlatList,
+  Image,
+  Pressable,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { finishImage, resolveImage, type ImageCells } from "./decode";
+import { store } from "./device";
+import {
+  openChapter,
+  readPage,
+  invalidatePage,
+  repairChapter,
+  type ChapterPages,
+} from "./media";
+import { hydrateWindow, type ChapterRef, type Mode } from "./reading";
+import { useLoad } from "./content";
+import {
+  Button,
+  VerifySource,
+  Loading,
+  Problem,
+  Words,
+  failure,
+  s,
+  useColors,
+} from "./ui";
 
 export function Reader({
   chapter,
@@ -23,7 +44,10 @@ export function Reader({
       <View style={s.page}>
         <Button label="Back" onPress={back} />
         <Problem message={result.error} retry={result.retry} />
-        <VerifySource sourceId={chapter.manga.sourceId} onVerified={result.retry} />
+        <VerifySource
+          sourceId={chapter.manga.sourceId}
+          onVerified={result.retry}
+        />
       </View>
     );
   if (!result.data)
@@ -33,12 +57,15 @@ export function Reader({
         <Loading label="Opening chapter…" />
       </View>
     );
-  const previous = store.get('history', store.chapterId(chapter));
+  const previous = store.get("history", store.chapterId(chapter));
   return (
     <Pages
       chapter={chapter}
       pages={result.data}
-      initial={Math.min(result.data.total - 1, Math.max(0, resume ?? previous?.page ?? 0))}
+      initial={Math.min(
+        result.data.total - 1,
+        Math.max(0, resume ?? previous?.page ?? 0),
+      )}
       back={back}
       reopen={(page) => {
         setResume(page);
@@ -68,20 +95,32 @@ function Pages({
     [chrome, setChrome] = useState(true);
   const [repairing, setRepairing] = useState(false);
   const [cells, setCells] = useState<ImageCells>({});
-  const [requestError, setError] = useState('');
+  const [requestError, setError] = useState("");
   const visibleCell = cells[index];
   const displayed = visibleCell?.ratio ? index : undefined;
-  const error = requestError || (visibleCell?.failed ? 'This page could not be displayed.' : '');
+  const error =
+    requestError ||
+    (visibleCell?.failed ? "This page could not be displayed." : "");
   const list = useRef<FlatList<number>>(null),
     startIndex = useRef(initial),
     current = useRef(index),
     generation = useRef(0);
-  const webtoon = mode === 'Webtoon',
+  const webtoon = mode === "Webtoon",
     total = pages.total;
-  const indices = React.useMemo(() => Array.from({ length: total }, (_, i) => i), [total]);
-  const viewability = useRef({ itemVisiblePercentThreshold: 1, minimumViewTime: 75 }).current;
+  const indices = React.useMemo(
+    () => Array.from({ length: total }, (_, i) => i),
+    [total],
+  );
+  const viewability = useRef({
+    itemVisiblePercentThreshold: 1,
+    minimumViewTime: 75,
+  }).current;
   const onViewable = useRef(
-    ({ viewableItems }: { viewableItems: { index?: number | null; isViewable: boolean }[] }) => {
+    ({
+      viewableItems,
+    }: {
+      viewableItems: { index?: number | null; isViewable: boolean }[];
+    }) => {
       const first = viewableItems.find((item) => item.isViewable);
       if (first?.index != null && current.current !== first.index) {
         current.current = first.index;
@@ -92,10 +131,11 @@ function Pages({
   useEffect(() => {
     let live = true;
     const epoch = ++generation.current;
-    setError('');
+    setError("");
     readPage(chapter, pages, index)
       .then((uri) => {
-        if (live && generation.current === epoch) setCells((prior) => resolveImage(prior, index, uri));
+        if (live && generation.current === epoch)
+          setCells((prior) => resolveImage(prior, index, uri));
       })
       .catch((e) => {
         if (live) setError(failure(e));
@@ -125,7 +165,9 @@ function Pages({
   const measurements = React.useMemo(() => {
     let offset = 0;
     return indices.map((i) => {
-      const length = webtoon ? Math.round(frame.width / (cells[i]?.ratio ?? 0.7)) : frame.width;
+      const length = webtoon
+        ? Math.round(frame.width / (cells[i]?.ratio ?? 0.7))
+        : frame.width;
       const item = { length, index: i, offset };
       offset += length;
       return item;
@@ -142,7 +184,7 @@ function Pages({
     setMode(next);
     store.setPreferences({ mode: next });
   }
-  const downloaded = !!store.get('download', store.chapterId(chapter));
+  const downloaded = !!store.get("download", store.chapterId(chapter));
   function refresh() {
     if (error && !downloaded) invalidatePage(chapter, pages, index);
     reopen(index);
@@ -151,7 +193,7 @@ function Pages({
     setRepairing(true);
     try {
       await repairChapter(chapter, (done, total) =>
-        setError('Repairing download · ' + done + ' / ' + total),
+        setError("Repairing download · " + done + " / " + total),
       );
       reopen(index);
     } catch (e) {
@@ -161,8 +203,11 @@ function Pages({
     }
   }
   const marked = store
-    .list('bookmark')
-    .some((b) => store.chapterId(b) === store.chapterId(chapter) && b.page === index);
+    .list("bookmark")
+    .some(
+      (b) =>
+        store.chapterId(b) === store.chapterId(chapter) && b.page === index,
+    );
   return (
     <View style={{ flex: 1, backgroundColor: t.paper }}>
       {chrome && (
@@ -176,14 +221,19 @@ function Pages({
               <Words lines={1}>{chapter.chapter.title}</Words>
               {downloaded && <Words kind="label">Downloaded chapter</Words>}
             </View>
-            <VerifySource sourceId={chapter.manga.sourceId} onVerified={refresh} />
+            <VerifySource
+              sourceId={chapter.manga.sourceId}
+              onVerified={refresh}
+            />
           </View>
         </View>
       )}
       <View
         onLayout={(event) => {
           const { width: w, height: h } = event.nativeEvent.layout;
-          setFrame((old) => (old.width === w && old.height === h ? old : { width: w, height: h }));
+          setFrame((old) =>
+            old.width === w && old.height === h ? old : { width: w, height: h },
+          );
         }}
         style={{ flex: 1 }}
       >
@@ -192,7 +242,7 @@ function Pages({
           ref={list}
           data={indices}
           horizontal={!webtoon}
-          inverted={mode === 'RTL'}
+          inverted={mode === "RTL"}
           pagingEnabled={!webtoon}
           initialScrollIndex={startIndex.current}
           getItemLayout={(_, i) => measurements[i]}
@@ -209,44 +259,60 @@ function Pages({
             return (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={'Page ' + (n + 1) + ', toggle controls'}
+                accessibilityLabel={"Page " + (n + 1) + ", toggle controls"}
                 onPress={() => setChrome((v) => !v)}
                 style={{
                   width: frame.width,
                   height: webtoon ? measurements[n].length : frame.height,
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
                 {uri ? (
                   <Image
                     key={uri}
-                    testID={'page-image-' + n}
+                    testID={"page-image-" + n}
                     source={{ uri }}
-                    resizeMode={webtoon ? 'stretch' : 'contain'}
-                    style={{ width: '100%', height: '100%' }}
+                    resizeMode={webtoon ? "stretch" : "contain"}
+                    style={{ width: "100%", height: "100%" }}
                     onLoad={({ nativeEvent }) => {
                       const { width: w, height: h } = nativeEvent.source;
                       setCells((previous) =>
-                        finishImage(previous, n, { uri, ratio: w && h ? w / h : 0.7 }),
+                        finishImage(previous, n, {
+                          uri,
+                          ratio: w && h ? w / h : 0.7,
+                        }),
                       );
                     }}
                     onError={() =>
-                      setCells((previous) => finishImage(previous, n, { uri, failed: true }))
+                      setCells((previous) =>
+                        finishImage(previous, n, { uri, failed: true }),
+                      )
                     }
                   />
                 ) : n === index && !error ? (
-                  <Loading label={'Page ' + (n + 1)} />
+                  <Loading label={"Page " + (n + 1)} />
                 ) : null}
               </Pressable>
             );
           }}
         />
         {!!error && (
-          <View style={{ position: 'absolute', top: 12, left: 14, right: 14 }}>
+          <View style={{ position: "absolute", top: 12, left: 14, right: 14 }}>
             <Problem message={error} retry={downloaded ? undefined : refresh} />
-            {downloaded && <Button label="Repair download" disabled={repairing} onPress={repair} />}
-            {!chrome && <VerifySource sourceId={chapter.manga.sourceId} onVerified={refresh} />}
+            {downloaded && (
+              <Button
+                label="Repair download"
+                disabled={repairing}
+                onPress={repair}
+              />
+            )}
+            {!chrome && (
+              <VerifySource
+                sourceId={chapter.manga.sourceId}
+                onVerified={refresh}
+              />
+            )}
           </View>
         )}
       </View>
@@ -260,9 +326,16 @@ function Pages({
             backgroundColor: t.canvas,
           }}
         >
-          <View style={[s.inline, { justifyContent: 'space-between' }]}>
-            <Button label="Previous" disabled={index === 0} onPress={() => jump(index - 1)} />
-            <View testID={displayed === index ? 'reader-loaded' : undefined} collapsable={false}>
+          <View style={[s.inline, { justifyContent: "space-between" }]}>
+            <Button
+              label="Previous"
+              disabled={index === 0}
+              onPress={() => jump(index - 1)}
+            />
+            <View
+              testID={displayed === index ? "reader-loaded" : undefined}
+              collapsable={false}
+            >
               <Words kind="label">
                 {index + 1} / {total}
               </Words>
@@ -274,12 +347,17 @@ function Pages({
               onPress={() => jump(index + 1)}
             />
           </View>
-          <View style={[s.wrap, { justifyContent: 'center' }]}>
-            {(['LTR', 'RTL', 'Webtoon'] as const).map((v) => (
-              <Button key={v} label={v} selected={v === mode} onPress={() => changeMode(v)} />
+          <View style={[s.wrap, { justifyContent: "center" }]}>
+            {(["LTR", "RTL", "Webtoon"] as const).map((v) => (
+              <Button
+                key={v}
+                label={v}
+                selected={v === mode}
+                onPress={() => changeMode(v)}
+              />
             ))}
             <Button
-              label={marked ? 'Bookmarked' : 'Bookmark'}
+              label={marked ? "Bookmarked" : "Bookmark"}
               selected={marked}
               onPress={() => store.bookmark(chapter, index)}
             />

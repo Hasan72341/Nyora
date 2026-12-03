@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -9,16 +15,33 @@ import {
   StyleSheet,
   View,
   useColorScheme,
-} from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { store } from './src/device';
-import { BrowseSource, Discover, Sources } from './src/content';
-import { About, Collections, Library, Settings, TitleDetails } from './src/shelf';
-import { Reader } from './src/reader';
-import { Brand, Button, Icon, Screen, Theme, Words, dark, light, s, useColors } from './src/ui';
-import type { Route, Tab } from './src/navigation';
+} from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { store } from "./src/device";
+import { BrowseSource, Discover, Sources } from "./src/content";
+import {
+  About,
+  Collections,
+  Library,
+  Settings,
+  TitleDetails,
+} from "./src/shelf";
+import { Reader } from "./src/reader";
+import {
+  Brand,
+  Button,
+  Icon,
+  Screen,
+  Theme,
+  Words,
+  dark,
+  light,
+  s,
+  useColors,
+} from "./src/ui";
+import type { Route, Tab } from "./src/navigation";
 
-const tabs: Tab[] = ['Library', 'Discover', 'Sources', 'Settings'];
+const tabs: Tab[] = ["Library", "Discover", "Sources", "Settings"];
 function Welcome() {
   const t = useColors(),
     slide = useRef(new Animated.Value(0)).current;
@@ -28,7 +51,9 @@ function Welcome() {
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
       if (current) setMotion(!reduce);
     });
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (v) => setMotion(!v));
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", (v) =>
+      setMotion(!v),
+    );
     return () => {
       current = false;
       sub.remove();
@@ -48,7 +73,7 @@ function Welcome() {
     return () => animation.stop();
   }, [motion, slide]);
   return (
-    <View style={{ flex: 1, justifyContent: 'center' }}>
+    <View style={{ flex: 1, justifyContent: "center" }}>
       {motion && (
         <View
           pointerEvents="none"
@@ -61,7 +86,12 @@ function Welcome() {
               StyleSheet.absoluteFill,
               {
                 transform: [
-                  { translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [-90, 30] }) },
+                  {
+                    translateY: slide.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-90, 30],
+                    }),
+                  },
                 ],
               },
             ]}
@@ -70,11 +100,11 @@ function Welcome() {
               <View
                 key={i}
                 style={{
-                  position: 'absolute',
+                  position: "absolute",
                   width: 1,
                   height: 14 + (i % 4) * 5,
-                  left: (((i * 37) % 100) + '%') as `${number}%`,
-                  top: (((i * 13) % 100) + '%') as `${number}%`,
+                  left: (((i * 37) % 100) + "%") as `${number}%`,
+                  top: (((i * 13) % 100) + "%") as `${number}%`,
                   backgroundColor: t.rose,
                   opacity: 0.13,
                 }}
@@ -91,9 +121,16 @@ function Welcome() {
             Find a title, keep it on your shelf, and pick up where you left off.
           </Words>
         </View>
-        <View style={[s.panel, { marginTop: 25, borderColor: t.line, backgroundColor: t.canvas }]}>
+        <View
+          style={[
+            s.panel,
+            { marginTop: 25, borderColor: t.line, backgroundColor: t.canvas },
+          ]}
+        >
           <Words kind="subtitle">Your reading shelf</Words>
-          <Words kind="small">Favourites, bookmarks and downloaded chapters stay on this device.</Words>
+          <Words kind="small">
+            Favourites, bookmarks and downloaded chapters stay on this device.
+          </Words>
           <Button
             id="continue-guest"
             label="Continue as guest"
@@ -109,8 +146,12 @@ function Shell() {
   useSyncExternalStore(store.subscribe, store.snapshot);
   const scheme = useColorScheme(),
     prefs = store.preferences;
-  const t = (prefs.theme === 'System' ? scheme === 'dark' : prefs.theme === 'Dark') ? dark : light;
-  const [routes, setRoutes] = useState<Route[]>([{ screen: 'Library' }]);
+  const t = (
+    prefs.theme === "System" ? scheme === "dark" : prefs.theme === "Dark"
+  )
+    ? dark
+    : light;
+  const [routes, setRoutes] = useState<Route[]>([{ screen: "Library" }]);
   const route = routes[routes.length - 1];
   const open = useCallback((next: Route) => {
     if (tabs.includes(next.screen as Tab)) setRoutes([next]);
@@ -121,7 +162,7 @@ function Shell() {
     [],
   );
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (routes.length === 1) return false;
       back();
       return true;
@@ -130,35 +171,52 @@ function Shell() {
   }, [routes.length, back]);
   function content(route: Route) {
     switch (route.screen) {
-      case 'Library':
+      case "Library":
         return <Library open={open} />;
-      case 'Discover':
+      case "Discover":
         return <Discover open={open} />;
-      case 'Sources':
+      case "Sources":
         return <Sources open={open} />;
-      case 'Settings':
+      case "Settings":
         return <Settings open={open} />;
-      case 'About':
+      case "About":
         return <About />;
-      case 'History':
-      case 'Bookmarks':
-      case 'Downloads':
+      case "History":
+      case "Bookmarks":
+      case "Downloads":
         return <Collections screen={route.screen} open={open} />;
-      case 'Browse':
-        return <BrowseSource key={route.source.id} source={route.source} open={open} />;
-      case 'Details':
-        return <TitleDetails key={store.titleId(route.manga)} manga={route.manga} open={open} />;
-      case 'Reader':
+      case "Browse":
         return (
-          <Reader key={store.chapterId(route.ref)} chapter={route.ref} start={route.page} back={back} />
+          <BrowseSource
+            key={route.source.id}
+            source={route.source}
+            open={open}
+          />
+        );
+      case "Details":
+        return (
+          <TitleDetails
+            key={store.titleId(route.manga)}
+            manga={route.manga}
+            open={open}
+          />
+        );
+      case "Reader":
+        return (
+          <Reader
+            key={store.chapterId(route.ref)}
+            chapter={route.ref}
+            start={route.page}
+            back={back}
+          />
         );
     }
   }
-  const shell = prefs.onboarded && route.screen !== 'Reader';
+  const shell = prefs.onboarded && route.screen !== "Reader";
   return (
     <Theme.Provider value={t}>
       <SafeAreaView style={{ flex: 1, backgroundColor: t.paper }}>
-        <StatusBar barStyle={t === dark ? 'light-content' : 'dark-content'} />
+        <StatusBar barStyle={t === dark ? "light-content" : "dark-content"} />
         {shell && (
           <View
             style={[
@@ -168,7 +226,7 @@ function Shell() {
                 borderBottomWidth: 1,
                 borderColor: t.line,
                 paddingHorizontal: 18,
-                justifyContent: 'space-between',
+                justifyContent: "space-between",
               },
             ]}
           >
@@ -190,10 +248,15 @@ function Shell() {
           {prefs.onboarded ? (
             routes.map((item, index) => (
               <View
-                key={index + '-' + item.screen}
-                style={{ flex: 1, display: index === routes.length - 1 ? 'flex' : 'none' }}
+                key={index + "-" + item.screen}
+                style={{
+                  flex: 1,
+                  display: index === routes.length - 1 ? "flex" : "none",
+                }}
                 accessibilityElementsHidden={index !== routes.length - 1}
-                importantForAccessibility={index === routes.length - 1 ? 'auto' : 'no-hide-descendants'}
+                importantForAccessibility={
+                  index === routes.length - 1 ? "auto" : "no-hide-descendants"
+                }
               >
                 {content(item)}
               </View>
@@ -205,7 +268,7 @@ function Shell() {
         {shell && (
           <View
             style={{
-              flexDirection: 'row',
+              flexDirection: "row",
               padding: 6,
               marginHorizontal: 12,
               marginVertical: 6,
@@ -223,14 +286,14 @@ function Shell() {
                   accessibilityRole="tab"
                   accessibilityLabel={tab}
                   accessibilityState={{ selected }}
-                  testID={'tab-' + tab}
+                  testID={"tab-" + tab}
                   onPress={() => setRoutes([{ screen: tab }])}
                   style={{
                     flex: 1,
                     minHeight: 48,
                     gap: 2,
-                    justifyContent: 'center',
-                    alignItems: 'center',
+                    justifyContent: "center",
+                    alignItems: "center",
                     borderRadius: 7,
                     backgroundColor: selected ? t.tint : t.canvas,
                   }}
