@@ -312,8 +312,8 @@ function CloudSync() {
       {!!(error || status.error) && <Problem message={error || status.error} />}
       <Words kind="small">
         Your shelf, progress, bookmarks, categories, source preferences and
-        tracking links sync with Nyora Web. Downloads and account credentials
-        stay on this device.
+        tracking links sync with Nyora Web. Downloads, local comic files and
+        account credentials stay on this device.
       </Words>
     </View>
   );

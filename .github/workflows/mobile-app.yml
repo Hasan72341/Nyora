@@ -24,7 +24,13 @@ on:
       checks_only: { type: boolean, default: false, description: 'Run behaviour, compiler and type checks without native builds' }
   push:
     branches: [main]
-    paths: ['nyora-mobile/**', 'package*.json', '.github/actions/prepare-mobile/**', '.github/workflows/mobile-app.yml']
+    paths:
+      - 'nyora-mobile/**'
+      - '!nyora-mobile/engine-sdk.lock.json'
+      - '!nyora-mobile/release-receipt.json'
+      - 'package*.json'
+      - '.github/actions/prepare-mobile/**'
+      - '.github/workflows/mobile-app.yml'
 permissions: { contents: read, actions: read }
 concurrency:
   group: mobile-app-${{ github.ref }}
@@ -235,7 +241,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
   release:
-    if: inputs.publish && github.ref_name == github.event.repository.default_branch && needs.behaviour.outputs.signing_ready == 'true'
+    if: (inputs.publish || github.event_name == 'push') && github.ref_name == github.event.repository.default_branch && needs.behaviour.outputs.signing_ready == 'true'
     needs: [behaviour, android, ios, verification]
     runs-on: ubuntu-24.04
     permissions: { contents: write, actions: read }
