@@ -95,6 +95,7 @@ export function AIPage({
         javaScriptCanOpenWindowsAutomatically={false}
         setSupportMultipleWindows={false}
         onMessage={(event) => {
+          if (event.nativeEvent.url !== bridge) return;
           try {
             const m = JSON.parse(event.nativeEvent.data);
             if (m.version !== 1) return;

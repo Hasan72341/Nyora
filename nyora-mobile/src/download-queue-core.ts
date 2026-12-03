@@ -76,7 +76,7 @@ export function createDownloadQueue(options: Options) {
     enqueue: (ref: ChapterRef) => {
       const id = options.id(ref),
         old = options.read().find((t) => t.id === id);
-      if (old?.state === "completed" || active.has(id)) return;
+      if (active.has(id)) return;
       options.write({
         ...ref,
         id,

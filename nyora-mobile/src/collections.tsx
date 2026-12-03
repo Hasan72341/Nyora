@@ -400,7 +400,9 @@ export function UpdatesScreen({ open }: { open: Open }) {
     [errors, setErrors] = useState<Array<{ title: string; message: string }>>(
       [],
     );
-  const updates = store.list("updates").filter((item) => item.chapters.length);
+  const updates = store
+    .list("updates")
+    .filter((item) => item.chapters.length || item.pendingCount);
   async function refresh() {
     setBusy(true);
     try {
@@ -474,7 +476,8 @@ export function UpdatesScreen({ open }: { open: Open }) {
           <View style={{ flex: 1, gap: 7 }}>
             <Words>{item.manga.title}</Words>
             <Words kind="small" color={t.rose}>
-              {item.chapters.length} new chapters
+              {Math.max(item.chapters.length, item.pendingCount || 0)} new
+              chapters
             </Words>
             <Words kind="small" lines={2}>
               {item.chapters

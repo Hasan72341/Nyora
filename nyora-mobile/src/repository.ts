@@ -62,6 +62,9 @@ export type LocalBook = {
   createdAt: number;
 };
 export type Updates = {
+  pendingCount?: number;
+  knownCount?: number;
+  latestTitle?: string;
   manga: Title;
   known: string[];
   chapters: Chapter[];
@@ -112,6 +115,14 @@ export class Repository {
     db.execSync(
       `CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL,id TEXT NOT NULL,body TEXT NOT NULL,updated_at TEXT NOT NULL,deleted_at TEXT,PRIMARY KEY(kind,id));CREATE INDEX IF NOT EXISTS by_kind_time ON records(kind,updated_at DESC);`,
     );
+    const legacy = this.get("preferences", "device") as
+      | Partial<Preferences>
+      | undefined;
+    if (legacy?.onboarded && !("installedSources" in legacy))
+      this.setPreferences({
+        installedSources: ["data:mangadex"],
+        pins: legacy.pins?.length ? legacy.pins : ["data:mangadex"],
+      });
   }
   titleId(manga: Title) {
     return this.hash(manga.sourceId + "\0" + handle(manga));
@@ -311,7 +322,7 @@ export class Repository {
         old?.known || prior?.chapters.filter((c) => c.url).map(handle) || [],
       ),
       fresh =
-        old || prior
+        (old || prior) && !(old?.pendingCount && !old.known.length && !prior)
           ? value.chapters.filter((c) => !!c.url && !known.has(c.url))
           : [];
     const notifications = new Map((old?.chapters || []).map((c) => [c.url, c]));
@@ -322,6 +333,8 @@ export class Repository {
         manga: value.manga,
         known: value.chapters.filter((c) => c.url).map(handle),
         chapters: [...notifications.values()],
+        pendingCount: old?.pendingCount || 0,
+        latestTitle: old?.latestTitle || "",
         checkedAt: Date.now(),
       });
     });
@@ -337,6 +350,8 @@ export class Repository {
           this.put("updates", this.titleId(old.manga), {
             ...old,
             chapters: [],
+            pendingCount: 0,
+            latestTitle: "",
           });
     });
     this.changed();
@@ -549,6 +564,28 @@ export class Repository {
           JSON.stringify(body),
           row.updated_at,
           row.deleted_at || null,
+        );
+      }
+      // Membership has its own clock. Updating a favourite/status never undoes a category deletion.
+      const memberships = this.db.getAllSync<{
+        body: string;
+        deleted_at: string | null;
+      }>("SELECT body,deleted_at FROM records WHERE kind=?", "membership");
+      for (const item of this.list("library")) {
+        let cats = [...item.categories];
+        for (const row of memberships) {
+          const b = JSON.parse(row.body);
+          if (!b.manga || this.titleId(b.manga) !== this.titleId(item.manga))
+            continue;
+          cats = cats.filter((id) => id !== b.category);
+          if (!row.deleted_at && this.get("category", b.category))
+            cats.push(b.category);
+        }
+        this.db.runSync(
+          "UPDATE records SET body=? WHERE kind=? AND id=?",
+          JSON.stringify({ ...item, categories: [...new Set(cats)] }),
+          "library",
+          this.titleId(item.manga),
         );
       }
     });

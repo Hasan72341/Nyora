@@ -375,7 +375,15 @@ export function toSyncRows(snapshot: Snapshot, owner: string): SyncRows {
         manga_id: id,
         added_at: r.updated_at,
       });
-      for (const cat of array(b.categories))
+      for (const cat of array(b.categories).filter(
+        (cat) =>
+          !snapshot.records.some(
+            (member) =>
+              member.kind === "membership" &&
+              String(member.body.category) === String(cat) &&
+              wireMangaId(obj(member.body.manga)) === id,
+          ),
+      ))
         push("nyora_manga_category", {
           ...base,
           manga_id: id,
@@ -429,9 +437,13 @@ export function toSyncRows(snapshot: Snapshot, owner: string): SyncRows {
         ...base,
         manga_id: id,
         source_id: sid(m),
-        last_chapter_count: array(b.known).length,
-        new_chapters_count: array(b.chapters).length,
-        latest_chapter_title: obj(array(b.chapters).at(-1)).title || "",
+        last_chapter_count: array(b.known).length || Number(b.knownCount) || 0,
+        new_chapters_count: Math.max(
+          array(b.chapters).length,
+          Number(b.pendingCount) || 0,
+        ),
+        latest_chapter_title:
+          obj(array(b.chapters).at(-1)).title || b.latestTitle || "",
         last_synced_at: r.updated_at,
       });
     if (r.kind === "tracking")
@@ -591,13 +603,19 @@ export function mergeSyncRows(
     const m = manga.get(String(r.manga_id));
     if (!m) continue;
     const item = existing("library", String(r.manga_id));
+    const previous = result.find(
+      (v) =>
+        v.kind === "membership" &&
+        wireMangaId(obj(v.body.manga)) === String(r.manga_id) &&
+        String(v.body.category) === String(r.category_id),
+    );
     merge(
       "membership",
-      String(r.category_id) + "|" + String(r.manga_id),
+      previous?.id || String(r.category_id) + "|" + String(r.manga_id),
       { manga: m, category: r.category_id },
       r,
     );
-    if (item && String(r.updated_at) >= item.updated_at) {
+    if (item && (!previous || String(r.updated_at) >= previous.updated_at)) {
       const cats = array(item.body.categories).filter(
         (c) => c !== r.category_id,
       );
@@ -629,6 +647,25 @@ export function mergeSyncRows(
           hue: r.hue,
           background: r.palette || "paper",
         },
+      },
+      r,
+    );
+  }
+  for (const r of rows.nyora_update || []) {
+    const m = manga.get(String(r.manga_id));
+    if (!m) continue;
+    const previous = existing("updates", String(r.manga_id));
+    merge(
+      "updates",
+      previous?.id || "web:" + r.manga_id,
+      {
+        manga: m,
+        known: previous?.body.known || [],
+        chapters: previous?.body.chapters || [],
+        checkedAt: Date.parse(String(r.last_synced_at || r.updated_at)) || 0,
+        pendingCount: Number(r.new_chapters_count) || 0,
+        knownCount: Number(r.last_chapter_count) || 0,
+        latestTitle: r.latest_chapter_title || "",
       },
       r,
     );

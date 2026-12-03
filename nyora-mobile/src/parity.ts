@@ -216,7 +216,7 @@ export function adjacentChapter(
   direction: -1 | 1,
 ): Chapter | undefined {
   const list = chapters.filter(
-    (c) => !!c.url && (!current.branch || c.branch === current.branch),
+    (c) => !!c.url && (c.branch || "") === (current.branch || ""),
   );
   const i = list.findIndex(
     (c) => c.url === current.url && c.branch === current.branch,

@@ -182,7 +182,12 @@ function Shell() {
     }
   }
   const shell = prefs.onboarded && route.screen !== "Reader",
-    unseen = store.list("updates").reduce((n, u) => n + u.chapters.length, 0);
+    unseen = store
+      .list("updates")
+      .reduce(
+        (n, u) => n + Math.max(u.chapters.length, u.pendingCount || 0),
+        0,
+      );
   return (
     <Theme.Provider value={t}>
       <TextScale.Provider
