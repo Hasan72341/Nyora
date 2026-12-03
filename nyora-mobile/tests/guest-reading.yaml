@@ -6,6 +6,31 @@ appId: xyz.nyora.reader.mobile
 - takeScreenshot: welcome
 - tapOn:
     id: continue-guest
+- scrollUntilVisible:
+    element:
+      id: start-reading
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: start-reading
+- extendedWaitUntil:
+    visible:
+      id: tab-Library
+    timeout: 90000
+- takeScreenshot: library
+- tapOn:
+    id: tab-Updates
+- assertVisible: "Nothing new yet"
+- takeScreenshot: updates
+- tapOn:
+    id: tab-Settings
+- tapOn: Appearance
+- assertVisible: Theme
+- takeScreenshot: appearance
+- tapOn: Back
+- tapOn:
+    id: tab-Discover
+- takeScreenshot: discover
 - tapOn:
     id: tab-Sources
 - tapOn:

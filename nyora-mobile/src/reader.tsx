@@ -517,12 +517,23 @@ function Pages({
                           }
                         />
                         {n === index &&
-                          experimental &&
-                          (prefs.translate || prefs.colorize || ocr) && (
+                          ((experimental &&
+                            (prefs.translate || prefs.colorize || ocr)) ||
+                            prefs.contrast !== 1 ||
+                            prefs.saturation !== 1 ||
+                            prefs.hue !== 0) && (
                             <AIPage
                               uri={uri}
                               title={chapter.manga.title}
-                              preferences={prefs}
+                              preferences={
+                                experimental
+                                  ? prefs
+                                  : {
+                                      ...prefs,
+                                      translate: false,
+                                      colorize: false,
+                                    }
+                              }
                               ocr={ocr}
                               fit={webtoon ? "fill" : "contain"}
                               onText={speak}
@@ -658,6 +669,12 @@ function Pages({
               />
             )}
           </View>
+          {!local && (
+            <VerifySource
+              sourceId={chapter.manga.sourceId}
+              onVerified={refresh}
+            />
+          )}
           {experimental && (
             <View style={s.wrap}>
               <Button
@@ -692,7 +709,7 @@ function Pages({
               />
             </View>
           )}
-          {experimental && !!aiStatus && (
+          {!!aiStatus && (
             <Words kind="small" lines={2}>
               {aiStatus}
             </Words>

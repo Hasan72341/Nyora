@@ -41,7 +41,7 @@ export async function importComics(): Promise<number> {
       }
       const manga: Title = {
           id,
-          sourceId: "local:" + id,
+          sourceId: "local:device",
           title: name.replace(/\.(cbz|zip)$/i, ""),
           url: "local://" + id,
           coverUrl: paths[0],

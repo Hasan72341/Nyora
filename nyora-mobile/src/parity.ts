@@ -6,6 +6,9 @@ export type ReaderPreferences = {
   webtoonWidth: number;
   gap: number;
   background: "paper" | "black" | "white";
+  contrast: number;
+  saturation: number;
+  hue: number;
   brightness: number;
   autoScrollLevel: number;
   keepAwake: boolean;
@@ -57,6 +60,9 @@ export const defaultReader: ReaderPreferences = {
   webtoonWidth: 100,
   gap: 8,
   background: "paper",
+  contrast: 1,
+  saturation: 1,
+  hue: 0,
   brightness: 100,
   autoScrollLevel: 4,
   keepAwake: true,
@@ -139,6 +145,9 @@ export function mergePreferences(
   out.reader.autoScrollLevel = clamp(out.reader.autoScrollLevel, 1, 10, 4);
   out.reader.brightness = clamp(out.reader.brightness, 20, 100, 100);
   out.reader.gap = clamp(out.reader.gap, 0, 40, 8);
+  out.reader.contrast = clamp(out.reader.contrast, 0.2, 2, 1);
+  out.reader.saturation = clamp(out.reader.saturation, 0, 3, 1);
+  out.reader.hue = clamp(out.reader.hue, -180, 180, 0);
   out.reader.preloadPages = Math.round(
     clamp(out.reader.preloadPages, 0, 10, 5),
   );
@@ -243,6 +252,7 @@ export const cleanText = (v: string) =>
     .replace(/&quot;/g, '"')
     .trim();
 export function sourceLabel(id: string) {
+  if (id.startsWith("local:")) return "Local comics";
   return id
     .replace(/^data:/, "")
     .split(/[-_]/)

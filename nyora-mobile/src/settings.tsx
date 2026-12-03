@@ -192,6 +192,30 @@ export function ReaderSettings({
         change={(brightness) => change({ brightness })}
       />
       <Range
+        label="Contrast"
+        value={value.contrast}
+        min={0.2}
+        max={2}
+        step={0.1}
+        change={(contrast) => change({ contrast })}
+      />
+      <Range
+        label="Saturation"
+        value={value.saturation}
+        min={0}
+        max={3}
+        step={0.1}
+        change={(saturation) => change({ saturation })}
+      />
+      <Range
+        label="Hue"
+        value={value.hue}
+        min={-180}
+        max={180}
+        step={5}
+        change={(hue) => change({ hue })}
+      />
+      <Range
         label="Preload pages"
         value={value.preloadPages}
         min={0}

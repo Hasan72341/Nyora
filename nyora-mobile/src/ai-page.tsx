@@ -35,6 +35,9 @@ export function AIPage({
     source: preferences.translateFrom,
     target: preferences.translateTo,
     lettering: preferences.lettering,
+    contrast: preferences.contrast,
+    saturation: preferences.saturation,
+    hue: preferences.hue,
     ocr,
     fit,
   });
