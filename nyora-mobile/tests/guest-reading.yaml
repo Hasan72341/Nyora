@@ -2,8 +2,13 @@ appId: xyz.nyora.reader.mobile
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Continue as guest"
 - takeScreenshot: welcome
+- scrollUntilVisible:
+    element:
+      id: continue-guest
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "Continue as guest"
 - tapOn:
     id: continue-guest
 - scrollUntilVisible:
@@ -30,6 +35,9 @@ appId: xyz.nyora.reader.mobile
 - tapOn: Back
 - tapOn:
     id: tab-Discover
+- extendedWaitUntil:
+    notVisible: "Finding your next read…"
+    timeout: 90000
 - takeScreenshot: discover
 - tapOn:
     id: tab-Sources

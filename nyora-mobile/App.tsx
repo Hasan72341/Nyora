@@ -241,6 +241,22 @@ function Shell() {
               </Pressable>
             </View>
           )}
+          {shell &&
+            account.status().isAuthenticated &&
+            !!account.status().error && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Sync needs attention"
+                onPress={() =>
+                  open({ screen: "SettingsSection", section: "sync" })
+                }
+                style={{ padding: 10, backgroundColor: t.tint }}
+              >
+                <Words kind="small" color={t.rose} lines={2}>
+                  Sync needs attention · {account.status().error}
+                </Words>
+              </Pressable>
+            )}
           <View style={{ flex: 1 }}>
             {prefs.onboarded ? (
               routes.map((item, index) => (

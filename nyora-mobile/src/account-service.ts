@@ -232,9 +232,9 @@ export function createAccount(options: Options) {
       return signIn(email, password);
     },
     signOut: async () => {
+      await options.credentials.remove(key);
       session = {};
       lastError = "";
-      await options.credentials.remove(key);
       changed();
     },
     sync,
