@@ -42,3 +42,10 @@ test('the simulator test runner output is read for passes and named failures', (
   const bad = '[  FAILED  ] x.Y.z (2 ms)\n[  PASSED  ] 2 tests.\n[  FAILED  ] 1 test, listed below:\n[  FAILED  ] x.Y.z\n\n1 FAILED TEST\n';
   assert.deepEqual(parseNativeTestOutput(bad), { tests: 3, failures: 1, failed: ['x.Y.z'] });
 });
+
+test('simulator test binaries match the cloud runner CPU while keeping all release slices', async () => {
+  const { simulatorTestTarget } = await import('../lib/targets/ios.mjs');
+  assert.deepEqual(simulatorTestTarget('arm64'), { task:'linkDebugTestIosSimulatorArm64', binary:['build','bin','iosSimulatorArm64','debugTest','test.kexe'] });
+  assert.deepEqual(simulatorTestTarget('x64'), { task:'linkDebugTestIosX64', binary:['build','bin','iosX64','debugTest','test.kexe'] });
+  assert.throws(()=>simulatorTestTarget('unsupported'),/Unsupported/);
+});

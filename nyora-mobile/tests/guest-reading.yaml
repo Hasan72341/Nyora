@@ -20,7 +20,7 @@ appId: xyz.nyora.reader.mobile
 - takeScreenshot: library
 - tapOn:
     id: tab-Updates
-- assertVisible: "Nothing new yet"
+- assertVisible: "Keep up with your library"
 - takeScreenshot: updates
 - tapOn:
     id: tab-Settings
