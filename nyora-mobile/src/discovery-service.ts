@@ -33,7 +33,7 @@ const sort = (key: string) =>
     ? "POPULARITY_DESC"
     : "TRENDING_DESC";
 export const discoveryTitle = (item: DiscoveryItem) =>
-  item.title.english || item.title.romaji || item.title.native || "Untitled";
+  item.title?.english || item.title?.romaji || item.title?.native || "Untitled";
 export async function discoveryFeed(signal?: AbortSignal): Promise<Feed> {
   const query =
     "query { " +

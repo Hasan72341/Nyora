@@ -5,6 +5,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
+import * as SystemUI from "expo-system-ui";
 import {
   AppState,
   BackHandler,
@@ -54,6 +55,9 @@ function Shell() {
     t = (prefs.theme === "System" ? scheme === "dark" : prefs.theme === "Dark")
       ? dark
       : light;
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(t.paper).catch(() => {});
+  }, [t.paper]);
   const [routes, setRoutes] = useState<Route[]>([{ screen: "Library" }]),
     [drawer, setDrawer] = useState(false);
   const route = routes[routes.length - 1],

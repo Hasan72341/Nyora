@@ -282,6 +282,7 @@ export function Field({
   const t = useColors();
   return (
     <TextInput
+      keyboardAppearance={t === dark ? "dark" : "light"}
       testID={id}
       accessibilityLabel={placeholder}
       value={value}

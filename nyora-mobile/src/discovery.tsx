@@ -82,6 +82,22 @@ export function Discover({ open }: { open: Open }) {
     return () => c.abort();
   }, [attempt]);
   const hero = feed?.trending?.[0];
+  const genres = store.preferences.genres;
+  const picks = [
+    ...new Map(
+      Object.values(feed || {})
+        .flat()
+        .filter((item) =>
+          (item.genres || []).some((genre) =>
+            genres.some(
+              (selected) => selected.toLowerCase() === genre.toLowerCase(),
+            ),
+          ),
+        )
+        .map((item) => [item.id, item] as const),
+    ).values(),
+  ].slice(0, 24);
+
   return (
     <Screen>
       <View style={[s.inline, { justifyContent: "space-between" }]}>
@@ -123,7 +139,7 @@ export function Discover({ open }: { open: Open }) {
             </Words>
             <Words kind="small">
               {hero.averageScore ? "Rated " + hero.averageScore + "% · " : ""}
-              {hero.genres.slice(0, 2).join(" · ")}
+              {hero.genres?.slice(0, 2).join(" · ")}
             </Words>
             <View style={{ alignSelf: "flex-start" }}>
               <Button
@@ -135,6 +151,29 @@ export function Discover({ open }: { open: Open }) {
               />
             </View>
           </View>
+        </View>
+      )}
+      {!!genres.length && !!feed && (
+        <View style={{ gap: 12, marginTop: 8 }}>
+          <Words kind="label">For your genres</Words>
+          <Words kind="small">{genres.join(" · ")}</Words>
+          {picks.length ? (
+            <FlatList
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              data={picks}
+              keyExtractor={(item) => String(item.id)}
+              contentContainerStyle={{ gap: 12 }}
+              renderItem={({ item }) => (
+                <MetadataTile item={item} open={open} />
+              )}
+            />
+          ) : (
+            <Words kind="small">
+              No matching picks in today’s feed. Browse the catalogue or search
+              your sources to find more.
+            </Words>
+          )}
         </View>
       )}
       {!feed && busy && <Loading label="Finding your next read…" />}
