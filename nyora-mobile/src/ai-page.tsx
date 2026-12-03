@@ -22,7 +22,7 @@ export function AIPage({
   onStatus: (status: string) => void;
   fit: "contain" | "fill";
 }) {
-  const view = useRef<WebView>(null),
+  const view = useRef<WebView<object>>(null),
     [ready, setReady] = useState(false),
     [visible, setVisible] = useState(false),
     generation = useRef(0),
@@ -84,7 +84,7 @@ export function AIPage({
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { opacity: visible ? 1 : 0 }]}
     >
-      <WebView
+      <WebView<object>
         ref={view}
         source={{ uri: bridge }}
         style={{ backgroundColor: "transparent" }}

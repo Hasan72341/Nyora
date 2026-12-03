@@ -4,7 +4,7 @@ import { WebView } from "react-native-webview";
 import { Button, Field, Problem, s, useColors } from "./ui";
 export function Browser({ initialURL }: { initialURL?: string }) {
   const t = useColors(),
-    view = useRef<WebView>(null),
+    view = useRef<WebView<object>>(null),
     [input, setInput] = useState(initialURL || "https://mangadex.org"),
     [url, setURL] = useState(initialURL || "https://mangadex.org"),
     [error, setError] = useState(""),
@@ -52,7 +52,7 @@ export function Browser({ initialURL }: { initialURL?: string }) {
         </View>
         {!!error && <Problem message={error} />}
       </View>
-      <WebView
+      <WebView<object>
         ref={view}
         source={{ uri: url }}
         style={{ flex: 1, backgroundColor: t.paper }}
