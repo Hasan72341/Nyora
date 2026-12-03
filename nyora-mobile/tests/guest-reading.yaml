@@ -73,6 +73,15 @@ appId: xyz.nyora.reader.mobile
     timeout: 90000
 - assertVisible: Verify source
 - takeScreenshot: reading
+- doubleTapOn:
+    point: "50%,40%"
+- assertVisible:
+    id: zoom-percent
+- takeScreenshot: zoomed-reading
+- doubleTapOn:
+    point: "50%,40%"
+- assertNotVisible:
+    id: zoom-percent
 - tapOn: Bookmark
 - assertVisible: Bookmarked
 - tapOn: Back

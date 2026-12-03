@@ -6,18 +6,21 @@ import {
   View,
   type GestureResponderEvent,
 } from "react-native";
+import { Words } from "./ui";
 export function ZoomPage({
   children,
   width,
   height,
   tap,
   onZoom,
+  active = true,
 }: {
   children: React.ReactNode;
   width: number;
   height: number;
   tap: (x: number) => void;
   onZoom: (zoomed: boolean) => void;
+  active?: boolean;
 }) {
   const [scale, setScale] = useState(1),
     [offset, setOffset] = useState({ x: 0, y: 0 }),
@@ -47,6 +50,9 @@ export function ZoomPage({
   methods.current = { update, width, height };
   const pan = useRef(
     PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (e, g) =>
+        e.nativeEvent.touches.length > 1 ||
+        (state.current.scale > 1 && (Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3)),
       onMoveShouldSetPanResponder: (e, g) =>
         e.nativeEvent.touches.length > 1 ||
         (state.current.scale > 1 && (Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3)),
@@ -84,23 +90,40 @@ export function ZoomPage({
     }),
   ).current;
   React.useEffect(() => () => clearTimeout(state.current.timer), []);
+  React.useEffect(() => {
+    if (state.current.scale !== 1) update(1);
+  }, [active, width, height]);
   function pressed(e: GestureResponderEvent) {
     const now = Date.now(),
-      x = e.nativeEvent.locationX;
-    if (now - state.current.lastTap < 260) {
+      x = e.nativeEvent.locationX,
+      y = e.nativeEvent.locationY;
+    if (now - state.current.lastTap < 350) {
       clearTimeout(state.current.timer);
       state.current.lastTap = 0;
-      update(scale > 1 ? 1 : 2.5);
+      const next = scale > 1 ? 1 : 2.5;
+      update(next, (width / 2 - x) * (next - 1), (height / 2 - y) * (next - 1));
       return;
     }
     state.current.lastTap = now;
-    state.current.timer = setTimeout(() => tap(x), 260);
+    state.current.timer = setTimeout(() => tap(x), 350);
   }
   return (
     <View {...pan.panHandlers} style={{ width, height, overflow: "hidden" }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Page, tap to show controls, double tap to zoom"
+        accessibilityValue={{ text: Math.round(scale * 100) + "% zoom" }}
+        accessibilityActions={[
+          { name: "increment", label: "Zoom in" },
+          { name: "decrement", label: "Zoom out" },
+        ]}
+        onAccessibilityAction={(e) =>
+          update(
+            e.nativeEvent.actionName === "increment"
+              ? scale + 0.5
+              : scale - 0.5,
+          )
+        }
         onPress={pressed}
         style={{ flex: 1 }}
       >
@@ -118,6 +141,25 @@ export function ZoomPage({
           {children}
         </Animated.View>
       </Pressable>
+      {scale > 1 && (
+        <View
+          testID="zoom-percent"
+          collapsable={false}
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 8,
+            right: 8,
+            backgroundColor: "#0009",
+            padding: 6,
+            borderRadius: 4,
+          }}
+        >
+          <Words kind="small" color="#FFF">
+            {Math.round(scale * 100)}%
+          </Words>
+        </View>
+      )}
     </View>
   );
 }

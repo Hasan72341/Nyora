@@ -286,6 +286,7 @@ function Pages({
   function jump(i: number) {
     if (i < 0 || i >= total) return;
     current.current = i;
+    setZoomed(false);
     setIndex(i);
     list.current?.scrollToIndex({ index: i, animated: false });
   }
@@ -475,11 +476,14 @@ function Pages({
                   height={pageHeight}
                   tap={tap}
                   onZoom={setZoomed}
+                  active={n === index}
                 >
                   {uri ? (
                     <ScrollView
                       nestedScrollEnabled
-                      scrollEnabled={!webtoon && prefs.fit === "width"}
+                      scrollEnabled={
+                        !webtoon && prefs.fit === "width" && !zoomed
+                      }
                       style={{ flex: 1 }}
                       contentContainerStyle={{
                         flexGrow: 1,

@@ -224,7 +224,7 @@ function Shell() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Search"
-                testID="global-search"
+                testID="open-search"
                 hitSlop={10}
                 onPress={() => open({ screen: "Search" })}
               >
