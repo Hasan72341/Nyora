@@ -3,6 +3,7 @@ import {
   AppState,
   FlatList,
   Image,
+  ScrollView,
   View,
   useWindowDimensions,
 } from "react-native";
