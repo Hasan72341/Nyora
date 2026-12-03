@@ -83,10 +83,10 @@ export function Discover({ open }: { open: Open }) {
   }, [attempt]);
   const hero = feed?.trending?.[0];
   const genres = store.preferences.genres;
+  const pool: DiscoveryItem[] = feed ? Object.values(feed).flat() : [];
   const picks = [
     ...new Map(
-      Object.values(feed || {})
-        .flat()
+      pool
         .filter((item) =>
           (item.genres || []).some((genre) =>
             genres.some(

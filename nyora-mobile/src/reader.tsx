@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AppState,
   FlatList,
@@ -128,6 +128,7 @@ function Pages({
     startIndex = useRef(initial),
     current = useRef(index),
     generation = useRef(0),
+    layoutAnchor = useRef<number | undefined>(undefined),
     scrollOffset = useRef(0),
     speechRequested = useRef(false),
     scrobbled = useRef(false),
@@ -162,6 +163,7 @@ function Pages({
       }: {
         viewableItems: { index?: number | null; isViewable: boolean }[];
       }) => {
+        if (layoutAnchor.current !== undefined) return;
         const first = viewableItems.find((item) => item.isViewable);
         if (first?.index != null && current.current !== first.index) {
           current.current = first.index;
@@ -255,6 +257,20 @@ function Pages({
       return item;
     });
   }, [indices, frame, webtoon, vertical, cells, prefs.webtoonWidth, prefs.gap]);
+  useLayoutEffect(() => {
+    const target = layoutAnchor.current;
+    if (target === undefined) return;
+    list.current?.scrollToOffset({
+      offset: measurements[target]?.offset || 0,
+      animated: false,
+    });
+    const animation = requestAnimationFrame(() => {
+      current.current = target;
+      setIndex(target);
+      layoutAnchor.current = undefined;
+    });
+    return () => cancelAnimationFrame(animation);
+  }, [mode, frame.width, frame.height, prefs.webtoonWidth, prefs.gap]);
   useEffect(() => {
     if (!auto || !vertical || zoomed) return;
     const timer = setInterval(() => {
@@ -292,6 +308,12 @@ function Pages({
   }
   function change(patch: Partial<ReaderPreferences>) {
     const next = { ...prefs, ...patch };
+    if (
+      patch.mode ||
+      patch.webtoonWidth !== undefined ||
+      patch.gap !== undefined
+    )
+      layoutAnchor.current = current.current;
     if (patch.mode) {
       startIndex.current = index;
       setAuto(false);
@@ -416,9 +438,14 @@ function Pages({
       <View
         onLayout={(event) => {
           const { width: w, height: h } = event.nativeEvent.layout;
-          setFrame((old) =>
-            old.width === w && old.height === h ? old : { width: w, height: h },
-          );
+          if (frame.width !== w || frame.height !== h) {
+            if (
+              frame.width !== w ||
+              (mode === "Vertical" && frame.height !== h)
+            )
+              layoutAnchor.current = current.current;
+            setFrame({ width: w, height: h });
+          }
         }}
         style={{ flex: 1 }}
       >
@@ -429,7 +456,7 @@ function Pages({
           horizontal={!vertical}
           inverted={mode === "RTL"}
           pagingEnabled={!webtoon}
-          scrollEnabled={prefs.edgeGestures && !zoomed}
+          scrollEnabled={(webtoon || prefs.edgeGestures) && !zoomed}
           initialScrollIndex={startIndex.current}
           getItemLayout={(_, i) => measurements[i]}
           viewabilityConfig={viewability}

@@ -169,7 +169,7 @@ export function ReaderSettings({
         change={(background) => change({ background })}
       />
       <Range
-        label="Reading width (%)"
+        label="Webtoon width (%)"
         value={value.webtoonWidth}
         min={30}
         max={100}
@@ -177,7 +177,7 @@ export function ReaderSettings({
         change={(webtoonWidth) => change({ webtoonWidth })}
       />
       <Range
-        label="Page gap"
+        label="Webtoon page gap"
         value={value.gap}
         min={0}
         max={40}
