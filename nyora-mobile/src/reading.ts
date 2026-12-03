@@ -2,7 +2,7 @@ import type { Chapter, Manga, Source } from '@nyora/engine';
 
 export type Title = Manga & { sourceId: string };
 export type ChapterRef = { manga: Title; chapter: Chapter };
-export type Mode = 'LTR' | 'RTL' | 'Webtoon';
+export type Mode = 'LTR' | 'RTL' | 'Webtoon' | 'Vertical';
 
 export function requireSourceId(id: string) {
   if (!/^data:[a-z0-9][a-z0-9._-]*$/.test(id))
