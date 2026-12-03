@@ -305,6 +305,8 @@ export function Screen({ children }: { children: ReactNode }) {
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="on-drag"
       contentContainerStyle={s.page}
     >
       {children}
@@ -642,6 +644,7 @@ export function Sheet({
           accessibilityViewIsModal
           style={{
             maxHeight: height * 0.88,
+            flexShrink: 1,
             backgroundColor: t.paper,
             borderTopLeftRadius: 18,
             borderTopRightRadius: 18,
@@ -656,6 +659,8 @@ export function Sheet({
           </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode="on-drag"
             contentContainerStyle={{ gap: 15 }}
           >
             {children}

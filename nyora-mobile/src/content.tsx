@@ -409,6 +409,7 @@ export function BrowseSource({
               />
               <Button
                 compact
+                id="source-filters"
                 label={
                   "Filter & sort" +
                   (constraints.length ? " · " + constraints.length : "")
@@ -496,6 +497,7 @@ export function BrowseSource({
                   {f.values.map((value) => (
                     <Button
                       key={value}
+                      id={"filter-" + f.typeName + "-" + value}
                       compact
                       label={value.replace(/_/g, " ")}
                       selected={
@@ -539,7 +541,10 @@ export function BrowseSource({
             />
             <View style={s.wrap}>
               {tags.map((tag) => (
-                <View key={tag.key} style={s.inline}>
+                <View
+                  key={tag.key}
+                  style={[s.inline, { flexWrap: "wrap", maxWidth: "100%" }]}
+                >
                   <Button
                     compact
                     label={tag.title}
@@ -574,6 +579,7 @@ export function BrowseSource({
           </Words>
         )}
         <Button
+          id="apply-source-filters"
           label="Apply"
           primary
           disabled={!options.data}

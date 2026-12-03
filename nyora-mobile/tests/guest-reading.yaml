@@ -54,6 +54,27 @@ appId: xyz.nyora.reader.mobile
 - assertVisible: Verify source
 - takeScreenshot: browse
 - tapOn:
+    id: source-filters
+- extendedWaitUntil:
+    visible:
+      id: filter-Sort-POPULARITY
+    timeout: 90000
+- takeScreenshot: source-filters
+- tapOn:
+    id: filter-Sort-POPULARITY
+- scrollUntilVisible:
+    element:
+      id: apply-source-filters
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: apply-source-filters
+- extendedWaitUntil:
+    visible:
+      id: manga-0
+    timeout: 90000
+- takeScreenshot: filtered-browse
+- tapOn:
     id: manga-0
 - extendedWaitUntil:
     visible:

@@ -124,6 +124,8 @@ function Preferences() {
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="on-drag"
       contentContainerStyle={[s.page, { paddingTop: 28, gap: 20 }]}
     >
       <Brand size={25} />
@@ -266,6 +268,8 @@ export function Welcome() {
       )}
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="on-drag"
         contentContainerStyle={[s.page, { paddingTop: 16, gap: 18 }]}
       >
         <Brand size={25} />
