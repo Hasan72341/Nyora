@@ -16,3 +16,9 @@ test('tracking uses bearer credentials, explicit link identity and progress, wit
  assert.ok(calls[1].url.includes('progress=12'));
  assert.ok(calls.every(c=>!c.url.includes('private')&&c.options.headers.Authorization==='Bearer private'));
 });
+test('tracking validates progress and score before contacting a provider',async()=>{
+ let calls=0;const client=createTrackerClient({token:async()=> 'private',fetch:async()=>{calls++;return new Response('{}');}});
+ await assert.rejects(client.update('anilist','1',{progress:NaN}),/progress/i);
+ await assert.rejects(client.update('anilist','1',{score:2}),/score/i);
+ assert.equal(calls,0);
+});

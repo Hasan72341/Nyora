@@ -58,10 +58,13 @@ export function Sources({ open }: { open: Open }) {
     [query, setQuery] = useState(""),
     [languagesOpen, setLanguagesOpen] = useState(false),
     [pinned, setPinned] = useState(false),
+    [catalogue, setCatalogue] = useState(false),
     prefs = store.preferences,
     all = result.data?.entries || [];
   const sources = filterSources(all, { ...prefs, query }).filter(
-    (source) => !pinned || prefs.pins.includes(source.id),
+    (source) =>
+      (catalogue || prefs.installedSources.includes(source.id)) &&
+      (!pinned || prefs.pins.includes(source.id)),
   );
   const languages = [...new Set(all.map((source) => source.lang))]
     .filter(Boolean)
@@ -86,8 +89,14 @@ export function Sources({ open }: { open: Open }) {
             style={{ gap: 12, paddingBottom: 16, backgroundColor: t.paper }}
           >
             <Words kind="title">
-              Sources <Words kind="small">{sources.length}</Words>
+              {catalogue ? "Source catalogue" : "Sources"}{" "}
+              <Words kind="small">{sources.length}</Words>
             </Words>
+            <Button
+              compact
+              label={catalogue ? "Installed sources" : "Source catalogue"}
+              onPress={() => setCatalogue(!catalogue)}
+            />
             <Field
               value={query}
               change={setQuery}
