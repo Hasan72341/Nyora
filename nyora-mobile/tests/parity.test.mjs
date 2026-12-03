@@ -27,3 +27,7 @@ test('choosing a reading language keeps multilingual native sources available',a
  const {filterSources}=await import('../src/reading.ts');const sources=[{id:'data:mangadex',name:'MangaDex',lang:'all'},{id:'data:english',name:'English',lang:'en'},{id:'data:spanish',name:'Spanish',lang:'es'}];
  assert.deepEqual(filterSources(sources,{lang:'en',adult:false,query:'',pins:[]}).map(x=>x.id).sort(),['data:english','data:mangadex']);
 });
+test('adjacent chapter never crosses from an unnamed translation branch into a named branch',()=>{
+ const chapters=[{id:'a',url:'a',title:'1'},{id:'b',url:'b',title:'2',branch:'Other'},{id:'c',url:'c',title:'3'}];
+ assert.equal(adjacentChapter(chapters,chapters[0],1)?.id,'c');
+});

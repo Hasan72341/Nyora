@@ -22,3 +22,14 @@ test('sync uses the web wire manga identity and last-write-wins deletion semanti
  const older={...rows,nyora_favourite:[{...rows.nyora_favourite[0],updated_at:'2026-12-02T00:00:00Z',deleted_at:'2026-12-02T00:00:00Z'}]};
  assert(!mergeSyncRows(snapshot,older,'user-one').records.find(x=>x.kind==='library').deleted_at);
 });
+test('category membership keeps its own identity and timestamp when a favourite changes independently',()=>{
+ const local={schemaVersion:1,records:[{kind:'library',id:'local',body:{manga,categories:['cat'],status:'READING'},updated_at:'2026-12-03T03:00:00Z'},{kind:'membership',id:'cat|local',body:{manga,category:'cat'},updated_at:'2026-12-03T01:00:00Z'}]};
+ const rows={nyora_manga_category:[{manga_id:manga.id,category_id:'cat',updated_at:'2026-12-03T02:00:00Z',deleted_at:'2026-12-03T02:00:00Z'}]};
+ const result=mergeSyncRows(local,rows,'user');
+ assert.deepEqual(result.records.find(r=>r.kind==='library').body.categories,[]);
+ assert.equal(result.records.filter(r=>r.kind==='membership').length,1);
+});
+test('remote update counts remain hints until native chapter links are refreshed',()=>{
+ const merged=mergeSyncRows(snapshot,{nyora_update:[{manga_id:manga.id,new_chapters_count:3,latest_chapter_title:'Chapter 3',last_chapter_count:8,updated_at:'2026-12-03T04:00:00Z'}]},'user');
+ const update=merged.records.find(r=>r.kind==='updates');assert.equal(update.body.pendingCount,3);assert.deepEqual(update.body.chapters,[]);
+});
