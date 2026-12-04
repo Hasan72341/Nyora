@@ -5,6 +5,8 @@ appId: xyz.nyora.reader.mobile
 - assertVisible: ".*Page 1.*"
 - tapOn:
     id: tab-Library
+- tapOn:
+    id: open-menu
 - tapOn: Downloads
 - tapOn:
     id: downloads-0

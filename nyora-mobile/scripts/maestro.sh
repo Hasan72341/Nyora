@@ -27,6 +27,25 @@ run_flow() {
   shift
   local output="$smoke_dir/$name"
   mkdir -p "$output"
+  local result
+  if "$tool_dir/maestro/bin/maestro" --device "$device" test \
+    --test-output-dir "$output" --debug-output "$output" "$@" "tests/$name.yaml"; then
+    return 0
+  else
+    result=$?
+  fi
+  # XCTest can abort its HTTP driver when Simulator's screenshot service times out.
+  # Preserve that failure and restart the simulator once; app assertion failures never retry.
+  if [[ "$device" == emulator-* ]] || ! grep -R -F -q \
+      'Failed to get screenshot: Timed out while requesting screenshot' "$output"; then
+    return "$result"
+  fi
+  mv "$output" "$smoke_dir/$name-driver-failure"
+  mkdir -p "$output"
+  echo 'XCTest screenshot service failed; restarting the simulator for one driver retry.'
+  xcrun simctl shutdown "$device"
+  xcrun simctl boot "$device"
+  xcrun simctl bootstatus "$device" -b
   "$tool_dir/maestro/bin/maestro" --device "$device" test \
     --test-output-dir "$output" --debug-output "$output" "$@" "tests/$name.yaml"
 }

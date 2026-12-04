@@ -1,19 +1,19 @@
-import type { Chapter, Manga, Source } from '@nyora/engine';
+import type { Chapter, Manga, Source } from "@nyora/engine";
 
 export type Title = Manga & { sourceId: string };
 export type ChapterRef = { manga: Title; chapter: Chapter };
-export type Mode = 'LTR' | 'RTL' | 'Webtoon';
+export type Mode = "LTR" | "RTL" | "Webtoon" | "Vertical";
 
 export function requireSourceId(id: string) {
   if (!/^data:[a-z0-9][a-z0-9._-]*$/.test(id))
-    throw Error('Refresh the source catalogue to find this source.');
+    throw Error("Refresh the source catalogue to find this source.");
   return id;
 }
 export function fromSource(sourceId: string, manga: Manga): Title {
   return { ...manga, sourceId: requireSourceId(sourceId) };
 }
 export function handle(item: Manga | Chapter) {
-  if (!item.url) throw Error('The source omitted the reading link.');
+  if (!item.url) throw Error("The source omitted the reading link.");
   return item.url;
 }
 export function filterSources(
@@ -26,13 +26,13 @@ export function filterSources(
       (s) =>
         /^data:[a-z0-9][a-z0-9._-]*$/.test(s.id) &&
         (!s.isNsfw || options.adult) &&
-        (!options.lang || options.lang === s.lang) &&
-        (s.name + ' ' + s.id).toLowerCase().includes(query),
+        (!options.lang || s.lang === "all" || options.lang === s.lang) &&
+        (s.name + " " + s.id).toLowerCase().includes(query),
     )
     .sort(
       (a, b) =>
-        Number(options.pins.includes(b.id)) - Number(options.pins.includes(a.id)) ||
-        a.name.localeCompare(b.name),
+        Number(options.pins.includes(b.id)) -
+          Number(options.pins.includes(a.id)) || a.name.localeCompare(b.name),
     );
 }
 export function windowAfter(index: number, total: number) {

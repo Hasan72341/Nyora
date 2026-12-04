@@ -19,6 +19,13 @@ export const IOS_TASKS = {
 /** Where the simulator test binary links, and the fixtures it reads (the simulator shares the disk). */
 export const IOS_TEST_BINARY = ['build', 'bin', 'iosSimulatorArm64', 'debugTest', 'test.kexe'];
 
+/** Match the native test executable to the Mac runner, without removing any release slice. */
+export function simulatorTestTarget(arch) {
+  if (arch === 'arm64') return { task: 'linkDebugTestIosSimulatorArm64', binary: IOS_TEST_BINARY };
+  if (arch === 'x64') return { task: 'linkDebugTestIosX64', binary: ['build', 'bin', 'iosX64', 'debugTest', 'test.kexe'] };
+  throw new Error('Unsupported Mac CPU architecture: ' + arch);
+}
+
 /** Kotlin/Native's test runner output: "[  PASSED  ] 3 tests." and "[  FAILED  ] 1 test, listed below:". */
 export function parseNativeTestOutput(text) {
   const passed = Number(text.match(/\[ {2}PASSED {2}\] (\d+) tests?/)?.[1] || 0);
@@ -81,10 +88,11 @@ export async function build(ctx, { native = 'auto', outDir, fixtureZone } = {}) 
   if (!xcode) throw new Error('--native requested but xcodebuild is not available (Kotlin/Native iOS targets need macOS with Xcode)');
 
   ctx.log.step('ios: link the simulator tests and assembleNyoraEngineReleaseXCFramework (Kotlin/Native)');
-  await gradle(host, IOS_TASKS.native, { jdk: ctx.jdk, extraArgs: quiet });
+  const simulator = simulatorTestTarget(process.arch);
+  await gradle(host, [simulator.task, ...IOS_TASKS.native.slice(1)], { jdk: ctx.jdk, extraArgs: quiet });
   const device = await bootSimulator();
   ctx.log.step(`ios: the same tests on the ${device.name} simulator`);
-  const sim = await run('xcrun', ['simctl', 'spawn', device.udid, join(host, ...IOS_TEST_BINARY)], {
+  const sim = await run('xcrun', ['simctl', 'spawn', device.udid, join(host, ...simulator.binary)], {
     allowFailure: true,
     env: { SIMCTL_CHILD_NYORA_FIXTURES: join(host, 'testdata'), ...(fixtureZone && { SIMCTL_CHILD_TZ: fixtureZone }) },
   });

@@ -2,14 +2,64 @@ appId: xyz.nyora.reader.mobile
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Continue as guest"
 - takeScreenshot: welcome
+- scrollUntilVisible:
+    element:
+      id: continue-guest
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "Continue as guest"
 - tapOn:
     id: continue-guest
+- scrollUntilVisible:
+    element:
+      id: start-reading
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: start-reading
+- extendedWaitUntil:
+    visible:
+      id: tab-Library
+    timeout: 90000
+- takeScreenshot: library
+- tapOn:
+    id: tab-Updates
+- assertVisible: "Keep up with your library"
+- takeScreenshot: updates
+- tapOn:
+    id: tab-Settings
+- tapOn: Appearance
+- assertVisible: Theme
+- takeScreenshot: appearance
+- tapOn: Back
+- tapOn:
+    id: tab-Discover
+- extendedWaitUntil:
+    notVisible: "Finding your next read…"
+    timeout: 90000
+- takeScreenshot: discover
 - tapOn:
     id: tab-Sources
+- assertVisible:
+    id: source-catalogue-all
+- takeScreenshot: source-catalogue
 - tapOn:
     id: source-query
+- eraseText
+- inputText: data:guyacubari
+- hideKeyboard
+- tapOn:
+    id: source-data:guyacubari
+- extendedWaitUntil:
+    visible:
+      id: manga-0
+    timeout: 90000
+- takeScreenshot: other-source-browse
+- tapOn: Back
+- tapOn:
+    id: source-query
+- eraseText
 - inputText: ${SOURCE_ID}
 - hideKeyboard
 - tapOn:
@@ -20,6 +70,27 @@ appId: xyz.nyora.reader.mobile
     timeout: 90000
 - assertVisible: Verify source
 - takeScreenshot: browse
+- tapOn:
+    id: source-filters
+- extendedWaitUntil:
+    visible:
+      id: filter-Sort-POPULARITY
+    timeout: 90000
+- takeScreenshot: source-filters
+- tapOn:
+    id: filter-Sort-POPULARITY
+- scrollUntilVisible:
+    element:
+      id: apply-source-filters
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: apply-source-filters
+- extendedWaitUntil:
+    visible:
+      id: manga-0
+    timeout: 90000
+- takeScreenshot: filtered-browse
 - tapOn:
     id: manga-0
 - extendedWaitUntil:
@@ -40,6 +111,15 @@ appId: xyz.nyora.reader.mobile
     timeout: 90000
 - assertVisible: Verify source
 - takeScreenshot: reading
+- doubleTapOn:
+    point: "50%,40%"
+- assertVisible:
+    id: zoom-percent
+- takeScreenshot: zoomed-reading
+- doubleTapOn:
+    point: "50%,40%"
+- assertNotVisible:
+    id: zoom-percent
 - tapOn: Bookmark
 - assertVisible: Bookmarked
 - tapOn: Back

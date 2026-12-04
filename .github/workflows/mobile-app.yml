@@ -17,13 +17,20 @@ on:
       APPLE_PROFILE_B64: { required: false }
   workflow_dispatch:
     inputs:
+      sdk_contract_ref: { type: string, description: Optional shared Kotlin commit for source-filter contract tests }
       sdk_tag: { type: string, description: Existing immutable SDK release tag }
       manifest_sha256: { type: string, description: SHA-256 of its published manifest }
       publish: { type: boolean, default: false, description: Publish signed artifacts from the committed SDK lock }
       checks_only: { type: boolean, default: false, description: 'Run behaviour, compiler and type checks without native builds' }
   push:
     branches: [main]
-    paths: ['nyora-mobile/**', 'package*.json', '.github/actions/prepare-mobile/**', '.github/workflows/mobile-app.yml']
+    paths:
+      - 'nyora-mobile/**'
+      - '!nyora-mobile/engine-sdk.lock.json'
+      - '!nyora-mobile/release-receipt.json'
+      - 'package*.json'
+      - '.github/actions/prepare-mobile/**'
+      - '.github/workflows/mobile-app.yml'
 permissions: { contents: read, actions: read }
 concurrency:
   group: mobile-app-${{ github.ref }}
@@ -32,6 +39,25 @@ env:
   CI: '1'
   NYORA_SMOKE_SOURCE: ${{ vars.NYORA_SMOKE_SOURCE || 'data:mangadex' }}
 jobs:
+  sdk_contract:
+    if: inputs.sdk_contract_ref != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyora-Manga/nyora-shared-datadriven
+          ref: ${{ inputs.sdk_contract_ref }}
+          ssh-key: ${{ secrets.HELPER_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Nyora-Manga/nyora-data-driven
+          ref: a5640d5475897bc99d5797d51c410005aad7cf50
+          path: data
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: '17' }
+      - run: ./gradlew jvmTest --tests com.nyora.ios.engine.NativeBrowseFiltersTest -Dorg.gradle.jvmargs=-Xmx2g -Dkotlin.daemon.jvm.options=-Xmx3g --max-workers=2 --stacktrace
   behaviour:
     outputs:
       signing_ready: ${{ steps.distribution.outputs.ready || 'false' }}
@@ -184,13 +210,36 @@ jobs:
           candidate: ${{ inputs.unpublished_candidate == true }}
           token: ${{ github.token }}
       - run: cd nyora-mobile/ios && pod install
-      - run: cd nyora-mobile && xcodebuild -workspace ios/Nyora.xcworkspace -scheme Nyora -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
+      - name: Build iOS device app
+        working-directory: nyora-mobile
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          xcodebuild -workspace ios/Nyora.xcworkspace -scheme Nyora -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            -jobs 3 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/logs/ios-device.log
       - run: python3 nyora-mobile/tests/compiled-network.py nyora-mobile/build/device/Build/Products/Release-iphoneos/Nyora.app
       - id: smoke
         run: cd nyora-mobile && bash scripts/ios-smoke.sh
+      - name: Stage the verified ARM simulator app
+        run: |
+          mkdir -p simulator-preview
+          tar -czf simulator-preview/Nyora-simulator.tar.gz \
+            -C nyora-mobile/build/simulator/Build/Products/Release-iphonesimulator Nyora.app
+          cp nyora-mobile/engine-sdk.lock.json simulator-preview/
+          git rev-parse HEAD > simulator-preview/app-commit.txt
+          shasum -a 256 simulator-preview/Nyora-simulator.tar.gz > simulator-preview/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nyora-ios-simulator
+          path: simulator-preview
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-reading-smoke, path: nyora-mobile/build/smoke, overwrite: true, include-hidden-files: true }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios-build-logs, path: nyora-mobile/build/logs, if-no-files-found: ignore }
       - if: needs.behaviour.outputs.ios_signing_ready == 'true'
         run: cd nyora-mobile && bash scripts/sign-ios.sh
         env:
@@ -215,7 +264,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
   release:
-    if: inputs.publish && github.ref_name == github.event.repository.default_branch && needs.behaviour.outputs.signing_ready == 'true'
+    if: (inputs.publish || github.event_name == 'push') && github.ref_name == github.event.repository.default_branch && needs.behaviour.outputs.signing_ready == 'true'
     needs: [behaviour, android, ios, verification]
     runs-on: ubuntu-24.04
     permissions: { contents: write, actions: read }

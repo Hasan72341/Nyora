@@ -1,4 +1,4 @@
-import type { Metadata } from '@nyora/engine';
+import type { Metadata } from "@nyora/engine";
 
 // Retry a failed native bridge lookup on the next user request.
 export function requireApi(read: () => Promise<Metadata>) {
@@ -8,7 +8,7 @@ export function requireApi(read: () => Promise<Metadata>) {
       ready = read()
         .then((metadata) => {
           if (metadata.schemaVersion !== 1 || metadata.apiVersion !== 1)
-            throw Error('This engine requires a different version of Nyora.');
+            throw Error("This engine requires a different version of Nyora.");
           return metadata;
         })
         .catch((error) => {

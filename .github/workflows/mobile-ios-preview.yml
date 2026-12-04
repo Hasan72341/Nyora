@@ -2,6 +2,22 @@ name: Prepare Nyora for the local iOS simulator
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        type: choice
+        options: [build, review]
+        default: build
+        description: Build a preview or review existing immutable native artifacts headlessly
+      native_run:
+        type: string
+        description: Android native-build run to review
+      preview_run:
+        type: string
+        description: ARM simulator-preview run to review
+      review_platform:
+        type: choice
+        options: [both, android, ios]
+        default: both
+        description: Platforms to review without repeating already completed checks
       app_ref:
         type: string
         default: main
@@ -10,9 +26,10 @@ on:
         type: string
         default: '96252722'
         description: Native preview build number
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 jobs:
   simulator:
+    if: inputs.mode != 'review'
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -48,3 +65,106 @@ jobs:
           name: nyora-ios-simulator
           path: simulator-preview
           if-no-files-found: error
+  review:
+    if: inputs.mode == 'review'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(
+            inputs.review_platform == 'ios' && '[{"platform":"ios","os":"macos-26","viewport":"native"}]' ||
+            inputs.review_platform == 'android' && '[{"platform":"android","os":"ubuntu-24.04","viewport":"393"},{"platform":"android","os":"ubuntu-24.04","viewport":"320"}]' ||
+            '[{"platform":"android","os":"ubuntu-24.04","viewport":"393"},{"platform":"android","os":"ubuntu-24.04","viewport":"320"},{"platform":"ios","os":"macos-26","viewport":"native"}]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CI: '1'
+      APP_REF: ${{ inputs.app_ref }}
+      REVIEW_WIDTH: ${{ matrix.viewport }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Require identical compiled app inputs
+        shell: bash
+        run: |
+          [[ "$APP_REF" =~ ^[a-f0-9]{40}$ ]]
+          git diff --exit-code "$APP_REF" HEAD -- nyora-mobile packages/nyora-engine package.json package-lock.json \
+            ':(exclude)nyora-mobile/tests' ':(exclude)nyora-mobile/scripts/maestro.sh' ':(exclude)nyora-mobile/README.md'
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.23.2' }
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: '17' }
+      - if: matrix.platform == 'android'
+        uses: actions/download-artifact@v4
+        with:
+          name: android-native-build
+          path: native-review
+          run-id: ${{ inputs.native_run }}
+          github-token: ${{ github.token }}
+      - if: matrix.platform == 'android'
+        name: Verify original Android receipt and embedded SDK
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {verifyAndroidBuild} from './nyora-mobile/scripts/native-build.mjs';
+          const r=JSON.parse(readFileSync('native-review/build-receipt.json'));
+          const lock=JSON.parse(readFileSync('nyora-mobile/engine-sdk.lock.json'));
+          console.log(verifyAndroidBuild({dir:'native-review',appCommit:process.env.APP_REF,
+            buildNumber:r.buildNumber,sdkManifestSha256:lock.manifestSha256}));
+          JS
+      - if: matrix.platform == 'android'
+        name: Prepare emulator host
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 2048M
+          heap-size: 512M
+          disk-size: 2048M
+          disable-animations: true
+          script: |
+            if [ "$REVIEW_WIDTH" = 320 ]; then adb shell wm size 960x2556; adb shell wm density 480; fi
+            adb install native-review/Nyora.apk
+            cd nyora-mobile && bash scripts/maestro.sh "$(adb get-serialno)"
+      - if: matrix.platform == 'ios'
+        uses: actions/download-artifact@v4
+        with:
+          name: nyora-ios-simulator
+          path: native-review
+          run-id: ${{ inputs.preview_run }}
+          github-token: ${{ github.token }}
+      - if: matrix.platform == 'ios'
+        name: Verify and install original simulator artifact
+        run: |
+          python3 <<'PY'
+          import os,json,hashlib,tarfile
+          from pathlib import Path
+          p=Path('native-review')
+          assert p.joinpath('app-commit.txt').read_text().strip()==os.environ['APP_REF'], 'App revision mismatch'
+          expected=p.joinpath('SHA256SUMS').read_text().split()[0]
+          assert hashlib.sha256(p.joinpath('Nyora-simulator.tar.gz').read_bytes()).hexdigest()==expected, 'App archive checksum mismatch'
+          assert json.loads(p.joinpath('engine-sdk.lock.json').read_text())==json.loads(Path('nyora-mobile/engine-sdk.lock.json').read_text()), 'SDK lock mismatch'
+          with tarfile.open(p/'Nyora-simulator.tar.gz') as t:
+            assert all(not x.name.startswith('/') and '..' not in Path(x.name).parts for x in t.getmembers()), 'Unsafe app archive'
+            t.extractall(p/'unpacked',filter='data')
+          PY
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" native-review/unpacked/Nyora.app
+          cd nyora-mobile && bash scripts/maestro.sh "$device"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reviewed-${{ matrix.platform }}-${{ matrix.viewport }}-reading-smoke
+          path: nyora-mobile/build/smoke
+          include-hidden-files: true
+          if-no-files-found: ignore
