@@ -194,6 +194,7 @@ jobs:
       smoke: ${{ steps.smoke.outcome }}
     needs: behaviour
     runs-on: macos-26
+    timeout-minutes: 60
     env:
       NYORA_BUILD_NUMBER: ${{ needs.behaviour.outputs.build_number }}
       NYORA_IOS_DISTRIBUTION: ${{ needs.behaviour.outputs.ios_distribution }}
