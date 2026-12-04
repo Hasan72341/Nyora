@@ -61,7 +61,7 @@ jobs:
       matrix:
         include:
           - { platform: android, runner: ubuntu-24.04 }
-          - { platform: ios, runner: macos-26-intel }
+          - { platform: ios, runner: macos-26 }
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4

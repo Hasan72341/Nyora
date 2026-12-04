@@ -221,6 +221,19 @@ jobs:
       - run: python3 nyora-mobile/tests/compiled-network.py nyora-mobile/build/device/Build/Products/Release-iphoneos/Nyora.app
       - id: smoke
         run: cd nyora-mobile && bash scripts/ios-smoke.sh
+      - name: Stage the verified ARM simulator app
+        run: |
+          mkdir -p simulator-preview
+          tar -czf simulator-preview/Nyora-simulator.tar.gz \
+            -C nyora-mobile/build/simulator/Build/Products/Release-iphonesimulator Nyora.app
+          cp nyora-mobile/engine-sdk.lock.json simulator-preview/
+          git rev-parse HEAD > simulator-preview/app-commit.txt
+          shasum -a 256 simulator-preview/Nyora-simulator.tar.gz > simulator-preview/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nyora-ios-simulator
+          path: simulator-preview
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-reading-smoke, path: nyora-mobile/build/smoke, overwrite: true, include-hidden-files: true }
