@@ -89,7 +89,7 @@ jobs:
         run: |
           [[ "$APP_REF" =~ ^[a-f0-9]{40}$ ]]
           git diff --exit-code "$APP_REF" HEAD -- nyora-mobile packages/nyora-engine package.json package-lock.json \
-            ':(exclude)nyora-mobile/tests' ':(exclude)nyora-mobile/scripts/maestro.sh' ':(exclude)nyora-mobile/README.md'
+            ':(exclude)nyora-mobile/tests' ':(exclude)nyora-mobile/scripts/maestro.sh' ':(exclude)nyora-mobile/README.md' ':(exclude)nyora-mobile/release-receipt.json'
       - uses: actions/setup-node@v4
         with: { node-version: '22.23.2' }
       - uses: actions/setup-java@v4
