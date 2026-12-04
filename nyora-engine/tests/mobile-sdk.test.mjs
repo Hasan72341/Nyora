@@ -238,3 +238,18 @@ test('rejecting valid artifact bytes under a different release tag preserves the
   assert.equal(realpathSync(f.vendor),initial);
   assert.equal(readFileSync(appLock,'utf8'),previous);
 });
+
+
+test('link-activated Android SDK refuses embedded source definitions', t => {
+  const f = fixture(t);
+  const embedded = join(f.dir, 'embedded.aar');
+  execFileSync('python3', ['-c', [
+    'import sys,zipfile',
+    'with zipfile.ZipFile(sys.argv[1]) as src, zipfile.ZipFile(sys.argv[2], "w") as out:',
+    ' for name in src.namelist():',
+    '  if name not in ("assets/nyora/catalogue.json", "assets/nyora/blocked-sources.json"): out.writestr(name,src.read(name))',
+    ' out.writestr("assets/nyora/catalogue.json","fixture")',
+    ' out.writestr("assets/nyora/blocked-sources.json","fixture")',
+  ].join('\n'), f.android, embedded]);
+  assert.throws(() => f.seal('android', embedded), /must not bundle source definitions/);
+});
