@@ -58,7 +58,10 @@ test('packaging refuses missing and mixed provenance before producing a lock', t
   const f = fixture(t);
   f.seal('ios', f.ios, { ...f.pins, hostCommit: 'd'.repeat(40) });
   assert.throws(f.bundle, /provenance/i);
-  assert.throws(() => f.seal('android', f.android, { ...f.pins, catalogueSha256: '0'.repeat(64) }), /resource checksum/);
+  f.seal('ios', f.ios);
+  f.seal('android', f.android, { ...f.pins, catalogueSha256: '0'.repeat(64) });
+  assert.throws(f.bundle, /provenance/);
+  f.seal('android', f.android);
   rmSync(f.ios + '.json');
   assert.throws(f.bundle);
   assert.throws(() => f.seal('android', f.android, { ...f.pins, compilerCommit: 'main' }), /compilerCommit/);
@@ -252,4 +255,29 @@ test('link-activated Android SDK refuses embedded source definitions', t => {
     ' out.writestr("assets/nyora/blocked-sources.json","fixture")',
   ].join('\n'), f.android, embedded]);
   assert.throws(() => f.seal('android', embedded), /must not bundle source definitions/);
+});
+
+
+test('historical bundled SDK manifests remain installable without relaxing new linked releases', async t => {
+  const f = fixture(t);
+  const lock = f.bundle();
+  const manifest = JSON.parse(readFileSync(join(f.out, 'manifest.json')));
+  const legacy = join(f.dir, 'legacy.aar');
+  execFileSync('python3', ['-c', [
+    'import sys,zipfile',
+    'with zipfile.ZipFile(sys.argv[1]) as src, zipfile.ZipFile(sys.argv[2], "w") as out:',
+    ' for name in src.namelist():',
+    '  if name!="assets/nyora/source-policy.json": out.writestr(name,src.read(name))',
+    ' out.writestr("assets/nyora/catalogue.json","fixture")',
+    ' out.writestr("assets/nyora/blocked-sources.json","fixture")',
+  ].join('\n'), f.android, legacy]);
+  const bytes = readFileSync(legacy);
+  delete manifest.sourceDistribution;
+  Object.assign(manifest.artifacts.android, {bytes:bytes.length, sha256:sha256(bytes)});
+  writeFileSync(join(f.out, manifest.artifacts.android.name), bytes);
+  const text = JSON.stringify(manifest);
+  writeFileSync(join(f.out, 'manifest.json'), text);
+  await installSdk({...lock, manifestSha256:sha256(text)}, f.vendor);
+  assert.deepEqual(readFileSync(join(f.vendor, 'nyora-engine.aar')), bytes);
+  assert.throws(() => f.seal('android', legacy), /must not bundle source definitions/);
 });

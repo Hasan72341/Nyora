@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { FlatList, Pressable, ScrollView, View } from "react-native";
 import type { Source, Browse } from "@nyora/engine";
-import { engine, type SourceConstraint } from "./engine";
+import { engine, sourceRepositoryChanges, type SourceConstraint } from "./engine";
 import { store } from "./device";
 import { filterSources, fromSource, type Title } from "./reading";
 import type { Open } from "./navigation";
@@ -22,6 +22,7 @@ import {
   s,
   useColors,
 } from "./ui";
+import { SourceRepositoryPanel } from "./source-repository";
 export { Discover } from "./discovery";
 export function useLoad<T>(key: string, job: () => Promise<T>) {
   const [attempt, setAttempt] = useState(0),
@@ -53,8 +54,10 @@ export function useLoad<T>(key: string, job: () => Promise<T>) {
   };
 }
 export function Sources({ open }: { open: Open }) {
+  const revision = useSyncExternalStore(sourceRepositoryChanges.subscribe, sourceRepositoryChanges.snapshot);
   const t = useColors(),
-    result = useLoad("catalogue", engine.catalogue),
+    result = useLoad("catalogue:" + revision, engine.catalogue),
+    [repositoryOpen, setRepositoryOpen] = useState(false),
     [query, setQuery] = useState(""),
     [languagesOpen, setLanguagesOpen] = useState(false),
     [pinned, setPinned] = useState(false),
@@ -68,6 +71,7 @@ export function Sources({ open }: { open: Open }) {
       (catalogue || prefs.installedSources.includes(source.id)) &&
       (!pinned || prefs.pins.includes(source.id)),
   );
+  const repository = result.data?.repository;
   const languages = [...new Set(all.map((source) => source.lang))]
     .filter(Boolean)
     .sort();
@@ -78,8 +82,19 @@ export function Sources({ open }: { open: Open }) {
       });
     open({ screen: "Browse", source });
   }
+  if (!result.data) return <View style={s.page}>{result.error ? <Problem message={result.error} retry={result.retry} /> : <Loading />}</View>;
+  if (repository && !repository.active) return (
+    <ScrollView contentContainerStyle={s.page}>
+      <SourceRepositoryPanel state={repository} />
+    </ScrollView>
+  );
   return (
     <View style={{ flex: 1 }}>
+      {repository && (
+        <Sheet visible={repositoryOpen} title="Sources" close={() => setRepositoryOpen(false)}>
+          <SourceRepositoryPanel state={repository} />
+        </Sheet>
+      )}
       <FlatList
         data={sources}
         keyExtractor={(source) => source.id}
@@ -94,6 +109,7 @@ export function Sources({ open }: { open: Open }) {
               Sources{" "}
               <Words kind="small">{sources.length}</Words>
             </Words>
+            {repository && <Button id="source-repository-open" compact label="Source repository" onPress={() => setRepositoryOpen(true)} />}
             <View style={s.wrap}>
               <Button
                 id="source-catalogue-all"

@@ -27,7 +27,7 @@ val syncEngineSources by tasks.registering(Sync::class) {
     }
 }
 val bundleCatalogue by tasks.registering(Sync::class) {
-    from(data.resolve("catalogue.json"), data.resolve("blocked-sources.json"))
+    from(project.file("source-policy.json"))
     into(generatedAssets.map { it.dir("nyora") })
 }
 android {
@@ -51,6 +51,7 @@ tasks.matching { it.name.startsWith("compile") && it.name.contains("Kotlin") }.c
 }
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     for (coordinate in runtime["androidDependencies"] as List<*>) api(coordinate.toString())
     coreLibraryDesugaring(runtime["androidDesugaring"].toString())
 }

@@ -41,7 +41,7 @@ function artifact(platform, file) {
 }
 export function sealArtifact({ platform, file, pins }) {
   validatePins(pins);
-  execFileSync('python3', [archiveTool, platform, file, ...(platform === 'android' ? [pins.catalogueSha256, pins.blockedSha256] : [])], { stdio: 'pipe' });
+  execFileSync('python3', [archiveTool, platform, file, ...(platform === 'android' ? [pins.catalogueSha256, pins.blockedSha256, requirements.sourceDistribution.android] : [])], { stdio: 'pipe' });
   writeFileSync(file + '.json', json({ platform, provenance: pins, artifact: artifact(platform, file) }));
 }
 export function archiveFramework(dir, file) {
@@ -144,6 +144,7 @@ export async function installSdk(lock, destination, expectedPins = {}) {
   assertReleasePins(manifest.provenance, expectedPins);
   if (manifest.schemaVersion !== 1 || manifest.apiVersion !== 1) throw Error('Unsupported mobile engine API');
   for (const key of Object.keys(requirements)) {
+    if (key === 'sourceDistribution' && manifest[key] === undefined) continue; // Historical immutable SDKs.
     if (!isDeepStrictEqual(manifest[key], requirements[key])) throw Error('Incompatible SDK ' + key);
   }
   const vendor = resolve(destination);
@@ -160,7 +161,7 @@ export async function installSdk(lock, destination, expectedPins = {}) {
       if (sha256(bytes) !== item.sha256 || bytes.length !== item.bytes) throw Error(platform + ' artifact checksum mismatch');
       const file = join(stage, name);
       writeFileSync(file, bytes);
-      execFileSync('python3', [archiveTool, platform, file, ...(platform === 'ios' ? [stage] : [manifest.provenance.catalogueSha256, manifest.provenance.blockedSha256])], { stdio: 'pipe' });
+      execFileSync('python3', [archiveTool, platform, file, ...(platform === 'ios' ? [stage] : [manifest.provenance.catalogueSha256, manifest.provenance.blockedSha256, manifest.sourceDistribution?.android ?? 'bundled'])], { stdio: 'pipe' });
       if (platform === 'ios') rmSync(file);
     }
     writeMavenModule(stage, manifest);
