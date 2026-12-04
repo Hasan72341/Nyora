@@ -7,6 +7,9 @@ import {
   type GestureResponderEvent,
 } from "react-native";
 import { Words } from "./ui";
+
+// Leave time for successive native taps before committing the single-tap action.
+const DOUBLE_TAP_MS = 450;
 export function ZoomPage({
   children,
   width,
@@ -97,7 +100,7 @@ export function ZoomPage({
     const now = Date.now(),
       x = e.nativeEvent.locationX,
       y = e.nativeEvent.locationY;
-    if (now - state.current.lastTap < 350) {
+    if (now - state.current.lastTap < DOUBLE_TAP_MS) {
       clearTimeout(state.current.timer);
       state.current.lastTap = 0;
       const next = scale > 1 ? 1 : 2.5;
@@ -105,7 +108,7 @@ export function ZoomPage({
       return;
     }
     state.current.lastTap = now;
-    state.current.timer = setTimeout(() => tap(x), 350);
+    state.current.timer = setTimeout(() => tap(x), DOUBLE_TAP_MS);
   }
   return (
     <View {...pan.panHandlers} style={{ width, height, overflow: "hidden" }}>

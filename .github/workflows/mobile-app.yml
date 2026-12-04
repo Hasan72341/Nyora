@@ -240,7 +240,7 @@ jobs:
         with: { name: ios-reading-smoke, path: nyora-mobile/build/smoke, overwrite: true, include-hidden-files: true }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: ios-build-logs, path: nyora-mobile/build/logs, if-no-files-found: ignore }
+        with: { name: ios-build-logs, path: nyora-mobile/build/logs, if-no-files-found: ignore, overwrite: true }
       - if: needs.behaviour.outputs.ios_signing_ready == 'true'
         run: cd nyora-mobile && bash scripts/sign-ios.sh
         env:
