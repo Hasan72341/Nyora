@@ -18,7 +18,7 @@ export type Metadata = { schemaVersion: 1; apiVersion: 1; sourceDistribution?: {
 export type Browse = { entries: Manga[]; hasNextPage: boolean };
 export type SourceRepositoryState = {
   mode: "repository-link"; active: boolean; url?: string; sourceCount?: number;
-  catalogueSha256?: string; blockedSha256?: string; checkedAt?: number; error?: string;
+  catalogueSha256?: string; blockedSha256?: string; checkedAt?: number; warning?: string;
 };
 export type SourceRepositoryAction = "status" | "activate" | "refresh" | "sync" | "remove";
 export type Catalogue = { entries: Source[]; audit?: Audit; repository?: SourceRepositoryState };

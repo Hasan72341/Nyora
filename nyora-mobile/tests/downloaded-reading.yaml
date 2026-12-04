@@ -27,6 +27,11 @@ appId: xyz.nyora.reader.mobile
           id: tab-Sources
       - tapOn:
           id: source-repository-open
+      - scrollUntilVisible:
+          element:
+            id: source-repository-remove
+          direction: DOWN
+          timeout: 30000
       - tapOn:
           id: source-repository-remove
       - extendedWaitUntil:

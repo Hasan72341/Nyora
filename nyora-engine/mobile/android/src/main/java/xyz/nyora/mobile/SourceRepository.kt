@@ -52,7 +52,7 @@ class SourceRepository(
             put("sourceCount", it.catalogue.entries().size)
             put("checkedAt", it.checkedAt)
         }
-        lastError?.let { put("error", it) }
+        lastError?.let { put("warning", it) }
     }.toString()
 
     fun activate(url: String): String = update(url, null)

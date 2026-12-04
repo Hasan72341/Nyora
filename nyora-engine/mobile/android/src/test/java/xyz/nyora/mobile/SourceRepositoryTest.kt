@@ -95,7 +95,10 @@ class SourceRepositoryTest {
         val storage = Storage()
         repository(storage).activate(link)
         val offline = repository(storage, { _, _ -> error("offline") }, { SourceRepository.DAY + 2000 })
-        assertTrue(JSONObject(offline.refresh(ifStale = true)).getBoolean("active"))
+        val status = JSONObject(offline.refresh(ifStale = true))
+        assertTrue(status.getBoolean("active"))
+        assertTrue(status.has("warning"))
+        assertFalse(status.has("error")) // Top-level error is reserved for failed bridge requests.
         assertNotNull(offline.current())
     }
 

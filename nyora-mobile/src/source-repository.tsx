@@ -42,7 +42,7 @@ export function SourceRepositoryPanel({ state }: { state: SourceRepositoryState 
         </>
       )}
       {busy && <Loading label="Checking source repository…" />}
-      {!!(error || state.error) && <Words kind="small">{error || state.error}</Words>}
+      {!!(error || state.warning) && <Words kind="small">{error || state.warning}</Words>}
       <Words kind="small">
         A validated copy stays on this device for offline use. Removing the repository keeps your library and downloaded chapters.
       </Words>
