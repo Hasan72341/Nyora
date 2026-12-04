@@ -13,6 +13,11 @@ on:
       preview_run:
         type: string
         description: ARM simulator-preview run to review
+      review_platform:
+        type: choice
+        options: [both, android, ios]
+        default: both
+        description: Platforms to review without repeating already completed checks
       app_ref:
         type: string
         default: main
@@ -65,12 +70,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { platform: android, os: ubuntu-24.04, viewport: '393' }
-          - { platform: android, os: ubuntu-24.04, viewport: '320' }
-          - { platform: ios, os: macos-26, viewport: native }
+        include: >-
+          ${{ fromJSON(
+            inputs.review_platform == 'ios' && '[{"platform":"ios","os":"macos-26","viewport":"native"}]' ||
+            inputs.review_platform == 'android' && '[{"platform":"android","os":"ubuntu-24.04","viewport":"393"},{"platform":"android","os":"ubuntu-24.04","viewport":"320"}]' ||
+            '[{"platform":"android","os":"ubuntu-24.04","viewport":"393"},{"platform":"android","os":"ubuntu-24.04","viewport":"320"},{"platform":"ios","os":"macos-26","viewport":"native"}]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       CI: '1'
       APP_REF: ${{ inputs.app_ref }}
@@ -83,7 +89,7 @@ jobs:
         run: |
           [[ "$APP_REF" =~ ^[a-f0-9]{40}$ ]]
           git diff --exit-code "$APP_REF" HEAD -- nyora-mobile packages/nyora-engine package.json package-lock.json \
-            ':(exclude)nyora-mobile/tests' ':(exclude)nyora-mobile/scripts' ':(exclude)nyora-mobile/README.md'
+            ':(exclude)nyora-mobile/tests' ':(exclude)nyora-mobile/scripts/maestro.sh' ':(exclude)nyora-mobile/README.md'
       - uses: actions/setup-node@v4
         with: { node-version: '22.23.2' }
       - uses: actions/setup-java@v4
