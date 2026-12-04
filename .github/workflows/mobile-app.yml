@@ -210,13 +210,23 @@ jobs:
           candidate: ${{ inputs.unpublished_candidate == true }}
           token: ${{ github.token }}
       - run: cd nyora-mobile/ios && pod install
-      - run: cd nyora-mobile && xcodebuild -workspace ios/Nyora.xcworkspace -scheme Nyora -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
+      - name: Build iOS device app
+        working-directory: nyora-mobile
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          xcodebuild -workspace ios/Nyora.xcworkspace -scheme Nyora -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            -jobs 3 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/logs/ios-device.log
       - run: python3 nyora-mobile/tests/compiled-network.py nyora-mobile/build/device/Build/Products/Release-iphoneos/Nyora.app
       - id: smoke
         run: cd nyora-mobile && bash scripts/ios-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-reading-smoke, path: nyora-mobile/build/smoke, overwrite: true, include-hidden-files: true }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios-build-logs, path: nyora-mobile/build/logs, if-no-files-found: ignore }
       - if: needs.behaviour.outputs.ios_signing_ready == 'true'
         run: cd nyora-mobile && bash scripts/sign-ios.sh
         env:

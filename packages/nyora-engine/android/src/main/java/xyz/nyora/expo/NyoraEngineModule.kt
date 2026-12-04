@@ -68,6 +68,6 @@ class NyoraEngineModule : Module() {
     }
     companion object {
         private val routes = setOf("sources/catalog", "sources/audit", "sources/popular", "sources/latest",
-            "sources/search", "sources/headers", "manga/details", "manga/pages")
+            "sources/search", "sources/filters", "sources/headers", "manga/details", "manga/pages")
     }
 }

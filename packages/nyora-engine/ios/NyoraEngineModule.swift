@@ -95,7 +95,7 @@ private enum DeviceEngine {
         return queue
     }()
     static let routes: Set<String> = ["sources/catalog", "sources/audit", "sources/popular", "sources/latest",
-                                      "sources/search", "sources/headers", "manga/details", "manga/pages"]
+                                      "sources/search", "sources/filters", "sources/headers", "manga/details", "manga/pages"]
     static func work<T>(_ body: @escaping () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             workers.addOperation { continuation.resume(with: Result { try body() }) }
