@@ -1,5 +1,6 @@
 """Small structural mobile SDK fixtures. Class files and Mach-O slices have real binary headers."""
 import io
+import json
 import plistlib
 import struct
 import sys
@@ -51,12 +52,11 @@ def fat(slices):
 
 classes = io.BytesIO()
 with zipfile.ZipFile(classes, "w") as jar:
-    for name in ["xyz/nyora/mobile/MobileEngine", "com/nyora/ios/engine/DataDrivenEngine", "app/nyora/data/engine/EngineRegistry"]:
+    for name in ["xyz/nyora/mobile/MobileEngine", "xyz/nyora/mobile/SourceRepository", "com/nyora/ios/engine/DataDrivenEngine", "app/nyora/data/engine/EngineRegistry"]:
         jar.writestr(name + ".class", classfile(name))
 with zipfile.ZipFile(out / "nyora-engine.aar", "w") as aar:
     aar.writestr("AndroidManifest.xml", '<manifest package="xyz.nyora.mobile.engine"/>')
-    for resource in ("catalogue.json", "blocked-sources.json"):
-        aar.writestr("assets/nyora/" + resource, "fixture")
+    aar.writestr("assets/nyora/source-policy.json", json.dumps({"schemaVersion":1,"mode":"repository-link","bundledCatalogue":False}))
     aar.writestr("classes.jar", classes.getvalue())
 
 root = "NyoraEngine.xcframework/"

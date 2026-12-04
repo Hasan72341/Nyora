@@ -15,6 +15,15 @@ function embeddedSdk(apk, sha) {
   if (!/^[a-f0-9]{64}$/.test(sha ?? '')) throw Error('Invalid SDK manifest digest');
   const bytes = execFileSync('unzip', ['-p', apk, 'assets/nyora-sdk/manifest.json'], { maxBuffer: 2_000_000 });
   if (digest(bytes) !== sha) throw Error('Embedded APK SDK manifest mismatch');
+  const manifest = JSON.parse(bytes);
+  if (manifest.sourceDistribution?.android === 'repository-link') {
+    const names = execFileSync('unzip', ['-Z1', apk], {encoding:'utf8', maxBuffer:5_000_000}).split(/\r?\n/);
+    if (names.some(name => /(?:^|\/)(catalogue|blocked-sources)\.json$/i.test(name)))
+      throw Error('Android must not bundle source definitions');
+    const policy = JSON.parse(execFileSync('unzip', ['-p', apk, 'assets/nyora/source-policy.json'], {encoding:'utf8'}));
+    if (policy.schemaVersion !== 1 || policy.mode !== 'repository-link' || policy.bundledCatalogue !== false)
+      throw Error('Invalid Android source activation policy');
+  }
 }
 export function recordAndroidBuild({ dir, apk, lock, appCommit, buildNumber }) {
   identity(appCommit, buildNumber);

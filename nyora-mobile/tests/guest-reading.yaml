@@ -41,6 +41,30 @@ appId: xyz.nyora.reader.mobile
 - takeScreenshot: discover
 - tapOn:
     id: tab-Sources
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: source-repository-url
+      - assertNotVisible:
+          id: source-catalogue-all
+      - tapOn:
+          id: source-repository-url
+      - inputText: ${SOURCE_REPOSITORY_URL}
+      - hideKeyboard
+      - tapOn:
+          id: source-repository-activate
+      - extendedWaitUntil:
+          visible:
+            id: source-catalogue-all
+          timeout: 90000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible:
+          id: source-repository-url
 - assertVisible:
     id: source-catalogue-all
 - takeScreenshot: source-catalogue

@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebSettings
-import app.nyora.data.catalogue.ClientPlatform
 import com.nyora.ios.engine.*
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -42,10 +41,46 @@ class MobileEngine(private val context: Context) {
                     Cookie.parse(url, it.trim())
                 }
         }).build()
-    private fun resource(name: String) = context.assets.open("nyora/$name").bufferedReader().use { it.readText() }
-    private val catalogue by lazy {
-        val dead = JSONObject(resource("blocked-sources.json")).getJSONArray("deadSourceIds")
-        DataDrivenCatalog(resource("catalogue.json"), (0 until dead.length()).map { dead.getString(it).uppercase() }.toSet(), ClientPlatform.ANDROID)
+
+    private val repositoryClient = OkHttpClient.Builder()
+        .callTimeout(20, TimeUnit.SECONDS).followSslRedirects(false).build()
+    private val repository by lazy {
+        val file = File(context.filesDir, "nyora-source-repository.json")
+        val cache = android.util.AtomicFile(file)
+        SourceRepository(
+            readCache = {
+                try { cache.openRead().use { SourceRepository.readText(it, SourceRepository.MAX_CACHE) } }
+                catch (_: java.io.FileNotFoundException) { null }
+            },
+            writeCache = { json ->
+                val output = cache.startWrite()
+                try {
+                    output.write(json.toByteArray(Charsets.UTF_8))
+                    cache.finishWrite(output)
+                    check(cache.openRead().use { SourceRepository.readText(it, SourceRepository.MAX_CACHE) } == json) {
+                        "The source repository could not be saved"
+                    }
+                } catch (error: Throwable) {
+                    cache.failWrite(output)
+                    throw error
+                }
+            },
+            deleteCache = {
+                cache.delete()
+                check(listOf(file, File(file.path + ".bak"), File(file.path + ".new")).none { it.exists() }) {
+                    "The source repository could not be removed"
+                }
+            },
+            fetch = { url, limit ->
+                repositoryClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                    check(response.isSuccessful && response.request.url.isHttps) {
+                        "Source repository unavailable (HTTP ${response.code})"
+                    }
+                    require(response.body.contentLength() <= limit) { "Source repository download is too large" }
+                    response.body.byteStream().use { SourceRepository.readText(it, limit) }
+                }
+            },
+        )
     }
     private val transport = EngineTransport { req ->
         val body = req.body?.toRequestBody(req.headers.entries.firstOrNull { it.key.equals("Content-Type", true) }?.value?.toMediaTypeOrNull())
@@ -56,16 +91,41 @@ class MobileEngine(private val context: Context) {
                 response.body.bytes(), response.header("Content-Type"), response.request.url.toString())
         }
     }
-    private val engine by lazy {
-        DataDrivenEngine(catalogue) { source ->
+
+    private var session: Pair<SourceRepository.Snapshot, DataDrivenEngine>? = null
+    @Synchronized private fun currentEngine(): DataDrivenEngine {
+        val snapshot = requireNotNull(repository.current()) { "Add a source repository link to activate online sources" }
+        session?.takeIf { it.first === snapshot }?.let { return it.second }
+        val value = DataDrivenEngine(snapshot.catalogue) { source ->
             app.nyora.data.engine.EngineRegistry.create(source.engineKey, source.definition, DeviceEngineContext(userAgent) { transport })
         }
+        session = snapshot to value
+        return value
     }
-    fun request(path: String, params: Map<String, String>): String = engine.handle(path, params)
-    fun sourceUrl(id: String) = "https://" + requireNotNull(catalogue.find(id)) { "Unknown source: $id" }.domain + "/"
+    fun request(path: String, params: Map<String, String>): String {
+        val route = path.trim('/')
+        if (route == "sources/repository") return when (params["action"] ?: "status") {
+            "status" -> repository.status()
+            "activate" -> repository.activate(requireNotNull(params["url"]) { "Add a source catalogue JSON link" })
+            "refresh" -> repository.refresh()
+            "sync" -> repository.refresh(ifStale = true)
+            "remove" -> repository.remove()
+            else -> throw IllegalArgumentException("Unknown repository action")
+        }
+        if (route == "sources/catalog") {
+            val result = if (repository.current() == null) JSONObject().put("entries", org.json.JSONArray())
+                else JSONObject(currentEngine().handle(route, params))
+            return result.put("repository", JSONObject(repository.status())).toString()
+        }
+        return currentEngine().handle(route, params)
+    }
+    private fun source(id: String) = requireNotNull(
+        requireNotNull(repository.current()) { "Add a source repository link to activate online sources" }.catalogue.find(id)
+    ) { "Unknown source: $id" }
+    fun sourceUrl(id: String) = "https://" + source(id).domain + "/"
 
     fun downloadImage(id: String, url: String, headers: Map<String, String>): String {
-        val source = requireNotNull(catalogue.find(id)) { "Unknown source: $id" }
+        val source = source(id)
         val builder = Request.Builder().url(url).header("User-Agent", userAgent)
         val image = PageImage(source.imageHeaders + headers)
         image.outbound.forEach { (k,v) -> builder.header(k,v) }

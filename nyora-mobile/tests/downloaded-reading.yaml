@@ -17,3 +17,39 @@ appId: xyz.nyora.reader.mobile
 - assertVisible: Downloaded chapter
 - assertVisible: Bookmarked
 - takeScreenshot: downloaded-reading
+
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: Back
+      - tapOn:
+          id: tab-Sources
+      - tapOn:
+          id: source-repository-open
+      - scrollUntilVisible:
+          element:
+            id: source-repository-remove
+          direction: DOWN
+          timeout: 30000
+      - tapOn:
+          id: source-repository-remove
+      - extendedWaitUntil:
+          visible:
+            id: source-repository-url
+          timeout: 30000
+      - assertNotVisible:
+          id: source-catalogue-all
+      - tapOn:
+          id: tab-Library
+      - tapOn:
+          id: open-menu
+      - tapOn: Downloads
+      - tapOn:
+          id: downloads-0
+      - extendedWaitUntil:
+          visible:
+            id: reader-loaded
+          timeout: 30000
+      - assertVisible: Downloaded chapter
+      - takeScreenshot: downloaded-after-repository-removal

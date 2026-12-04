@@ -67,7 +67,7 @@ class NyoraEngineModule : Module() {
         OnDestroy { workers.shutdown() }
     }
     companion object {
-        private val routes = setOf("sources/catalog", "sources/audit", "sources/popular", "sources/latest",
+        private val routes = setOf("sources/repository", "sources/catalog", "sources/audit", "sources/popular", "sources/latest",
             "sources/search", "sources/filters", "sources/headers", "manga/details", "manga/pages")
     }
 }

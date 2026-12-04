@@ -50,3 +50,14 @@ For a disposable device smoke build, replace `nyora-mobile/index.js` in the veri
 ## Verified mobile baseline
 
 The [2 December 2026 verification report](../docs/superpowers/nyora-mobile-verification-2026-12-02.md) records the matched SDK, both native builds, real-source reading, saved-chapter restart and HTTP image decoding on Android and iOS. The report distinguishes shipping artifacts from disposable test builds and documents the remaining signing and merge steps.
+
+
+## Source activation by platform
+
+Android contains the Kotlin engines, with no bundled provider catalogue. Open **Sources**, paste a catalogue JSON link, then choose **Activate sources**. For example, the Nyora data repository publishes:
+
+`https://raw.githubusercontent.com/Nyora-Manga/nyora-data-driven/main/catalogue.json`
+
+The same repository must serve `blocked-sources.json` beside it. The app validates both files, caches them atomically and checks the saved link at most once per day on foreground; **Refresh sources** checks immediately. A failed update preserves the last valid copy. **Remove repository** deactivates online sources while preserving the library and downloaded chapters. No source link is prefilled or fetched before activation.
+
+iOS injects the pinned source and blocked-source JSON into the Kotlin/Native framework during its build. Sources are available from that snapshot immediately, and the app has no runtime repository activation or replacement route. Source/engine updates continue through the shared SDK and app pipeline to a new IPA.

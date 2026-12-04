@@ -1,6 +1,7 @@
 """Create reproducible framework ZIPs and safely inspect/extract native SDK artifacts."""
 import hashlib
 import io
+import json
 import os
 import shutil
 import stat
@@ -61,13 +62,27 @@ with zipfile.ZipFile(source) as archive:
         raise ValueError(f"Missing {operation} entries: {sorted(required)}")
 
     if operation == "android":
-        if len(args) != 2:
-            raise ValueError("Both Android bundled resource digests are required")
-        for resource, digest in zip(("catalogue.json", "blocked-sources.json"), args):
-            if hashlib.sha256(archive.read("assets/nyora/" + resource)).hexdigest() != digest:
-                raise ValueError(f"Android bundled resource checksum mismatch: {resource}")
+        if len(args) not in (2, 3):
+            raise ValueError("Android source provenance and distribution mode are required")
+        mode = args[2] if len(args) == 3 else "bundled"
+        if mode == "repository-link":
+            if any(PurePosixPath(name).name.lower() in ("catalogue.json", "blocked-sources.json") for name in archive.namelist()):
+                raise ValueError("Android must not bundle source definitions")
+            policy = json.loads(archive.read("assets/nyora/source-policy.json"))
+            if policy != {"schemaVersion": 1, "mode": "repository-link", "bundledCatalogue": False}:
+                raise ValueError("Invalid Android source distribution policy")
+        elif mode == "bundled":
+            # Historical pinned releases keep their original resource checks.
+            for resource, digest in zip(("catalogue.json", "blocked-sources.json"), args):
+                if hashlib.sha256(archive.read("assets/nyora/" + resource)).hexdigest() != digest:
+                    raise ValueError(f"Android bundled resource checksum mismatch: {resource}")
+        else:
+            raise ValueError("Unsupported Android source distribution mode")
         with zipfile.ZipFile(io.BytesIO(archive.read("classes.jar"))) as classes:
-            for name in ("xyz/nyora/mobile/MobileEngine", "com/nyora/ios/engine/DataDrivenEngine", "app/nyora/data/engine/EngineRegistry"):
+            required_classes = ("xyz/nyora/mobile/MobileEngine", "com/nyora/ios/engine/DataDrivenEngine", "app/nyora/data/engine/EngineRegistry")
+            if mode == "repository-link":
+                required_classes += ("xyz/nyora/mobile/SourceRepository",)
+            for name in required_classes:
                 if name + ".class" not in classes.namelist():
                     raise ValueError(f"Missing Android engine class: {name}")
                 check_class(classes.read(name + ".class"), name)

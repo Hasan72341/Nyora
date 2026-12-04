@@ -10,12 +10,14 @@ import {
   AppState,
   BackHandler,
   Pressable,
+  Platform,
   StatusBar,
   View,
   useColorScheme,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { store } from "./src/device";
+import { engine } from "./src/engine";
 import { BrowseSource, GlobalSearch, Sources } from "./src/content";
 import { Discover, Catalogue } from "./src/discovery";
 import { Library } from "./src/library";
@@ -91,6 +93,7 @@ function Shell() {
   }, [routes.length, drawer, back]);
   useEffect(() => {
     async function activate() {
+      if (Platform.OS === "android") await engine.sourceRepository("sync").catch(() => {});
       if (store.preferences.autoSync && account.status().isAuthenticated)
         await account.sync().catch(() => {});
       if (store.preferences.autoUpdates)

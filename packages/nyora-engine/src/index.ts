@@ -12,11 +12,16 @@ export type Page = { url: string; headers?: Headers };
 export type Audit = { platform: string; visible: number; hiddenBroken: number; hiddenDead: number;
   hiddenCloudflareWallB: number; unsupportedRows: number; unsupportedEngines: { engine: string; rows: number; ids: string[] }[];
   bundledEngines: string[]; complete: boolean };
-export type Metadata = { schemaVersion: 1; apiVersion: 1; provenance: {
+export type Metadata = { schemaVersion: 1; apiVersion: 1; sourceDistribution?: {android: "repository-link"; ios: "build-injected-json"}; provenance: {
   sourceCommit: string; hostCommit: string; compilerCommit: string; catalogueSha256: string; blockedSha256: string; patchesSha256: string
 }; artifacts: Record<'android' | 'ios', {name: string; bytes: number; sha256: string}> };
 export type Browse = { entries: Manga[]; hasNextPage: boolean };
-export type Catalogue = { entries: Source[]; audit?: Audit };
+export type SourceRepositoryState = {
+  mode: "repository-link"; active: boolean; url?: string; sourceCount?: number;
+  catalogueSha256?: string; blockedSha256?: string; checkedAt?: number; warning?: string;
+};
+export type SourceRepositoryAction = "status" | "activate" | "refresh" | "sync" | "remove";
+export type Catalogue = { entries: Source[]; audit?: Audit; repository?: SourceRepositoryState };
 export type Details = { manga: Manga; chapters: Chapter[] };
 export type Pages = { pages: Page[] };
 
@@ -52,6 +57,8 @@ export async function request<T = unknown>(path: string, params: Record<string, 
 export const engine = {
   request,
   catalogue: () => request<Catalogue>('sources/catalog'),
+  sourceRepository: (action: SourceRepositoryAction = 'status', url?: string) =>
+    request<SourceRepositoryState>('sources/repository', {action, ...(url ? {url} : {})}),
   popular: (id: string, page = 1) => request<Browse>('sources/popular', {id, page: String(page)}),
   latest: (id: string, page = 1) => request<Browse>('sources/latest', {id, page: String(page)}),
   search: (id: string, q: string, page = 1) => request<Browse>('sources/search', {id, q, page: String(page)}),

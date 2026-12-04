@@ -49,7 +49,19 @@ run_flow() {
   "$tool_dir/maestro/bin/maestro" --device "$device" test \
     --test-output-dir "$output" --debug-output "$output" "$@" "tests/$name.yaml"
 }
-run_flow guest-reading -e SOURCE_ID="${NYORA_SMOKE_SOURCE:-data:mangadex}"
+repository_url=""
+if [[ "$device" == emulator-* ]]; then
+  apk="${NYORA_SMOKE_APK:-build/android-native/Nyora.apk}"
+  if [[ ! -f "$apk" ]]; then apk="../native-review/Nyora.apk"; fi
+  source_commit=$(python3 - "$apk" <<'PY'
+import json,sys,zipfile
+with zipfile.ZipFile(sys.argv[1]) as apk:
+    print(json.loads(apk.read("assets/nyora-sdk/manifest.json"))["provenance"]["sourceCommit"])
+PY
+)
+  repository_url="${NYORA_SMOKE_REPOSITORY_URL:-https://raw.githubusercontent.com/Nyora-Manga/nyora-data-driven/$source_commit/catalogue.json}"
+fi
+run_flow guest-reading -e SOURCE_ID="${NYORA_SMOKE_SOURCE:-data:mangadex}" -e SOURCE_REPOSITORY_URL="$repository_url"
 
 if [[ "$device" == emulator-* ]]; then
   wifi=$(adb -s "$device" shell settings get global wifi_on | tr -d '\r')
