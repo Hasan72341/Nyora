@@ -42,4 +42,4 @@
 - [x] Run appropriate cloud checks and obtain native build evidence; fix concrete failures. Record runtime gaps rather than claiming unsupported success.
 - [x] Commit app changes and docs, perform task review and whole-branch review, then report SDK/app state with exact verification and remaining distribution constraints.
 
-Verification evidence: [native SDK and app acceptance](../nyora-mobile-verification-2026-12-02.md). Signing and default-branch activation remain external release steps.
+Verification evidence: [native SDK and app acceptance](../nyora-mobile-verification-2026-12-02.md). Signing, default-branch activation and the unified app release are now complete; see [current mobile verification and downloads](../../mobile-web-parity.md). Main run 47311322321 passed both native gates and published the matched Android/iOS artifacts; watcher 47318178269 reconciled to done.
