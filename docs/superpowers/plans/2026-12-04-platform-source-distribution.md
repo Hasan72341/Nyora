@@ -11,7 +11,11 @@
 - [x] Expose the Android-only native route and typed bridge; add the activation/refresh/remove UI and foreground refresh, retaining inactive first run and offline downloads after removal.
 - [x] Retain iOS generated JSON and read-only native routes; add the no-link-UI assertion to its actual reading flow.
 - [x] Pass mobile tests, TypeScript and compiler tests: 50 + TypeScript + 42 passed 47322505664 before the protocol-warning refinement.
-- [ ] Verify the final warning schema and native repository tests in the fresh paired SDK from compiler 011c180836c03b8c63d388359debdef1d18678a9 (47324454446); final cloud app checks 47324459874.
-- [ ] Download the complete original SDK, install and lock it atomically; cancel redundant unsigned feature-app continuation only after SDK publication is verified.
-- [ ] Integrate the reviewed change, run the signed main native gates including actual Android link entry/removal/offline retention and iOS built-in reading, and verify all five published assets.
-- [ ] Reconcile the watcher, update current docs and durable pipeline memory with exact provenance and verification.
+- [x] Verify the final warning schema and native repository tests in the fresh paired SDK from compiler 011c180836c03b8c63d388359debdef1d18678a9 (47324454446); final cloud app checks 47324459874.
+- [x] Download the complete original SDK, install and lock it atomically; cancel redundant unsigned feature-app continuation only after SDK publication is verified.
+- [x] Integrate the reviewed change, run the signed main native gates including actual Android link entry/removal/offline retention and iOS built-in reading, and verify all five published assets.
+- [x] Reconcile the watcher, update current docs and durable pipeline memory with exact provenance and verification.
+
+- [x] Diagnose both iOS double-tap failures, merge PR8 with a consistent 450 ms window, and pass the unchanged native flows in fresh main47345597324. Android320/393 review47348270486 also passed.
+
+Final app `dd3b4216194ca38e59356268f03edbceea869d59`, build `96391465`, SDK `13fc096a55ff84c11ad42629303fad211d93d6fdb9c28be9ca04260294a78c3b`. Five-asset publication/original-public digests verified; watcher47352280256 returned `Mobile reconciliation: done`. See [verification](../../platform-source-distribution.md).
