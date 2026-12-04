@@ -43,6 +43,7 @@ appId: xyz.nyora.reader.mobile
     id: tab-Sources
 - assertVisible:
     id: source-catalogue-all
+- takeScreenshot: source-catalogue
 - tapOn:
     id: source-query
 - eraseText

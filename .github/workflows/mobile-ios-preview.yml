@@ -25,7 +25,7 @@ permissions: { contents: read, actions: read }
 jobs:
   simulator:
     if: inputs.mode != 'review'
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       CI: '1'
@@ -66,13 +66,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: android, os: ubuntu-24.04 }
-          - { platform: ios, os: macos-26 }
+          - { platform: android, os: ubuntu-24.04, viewport: '393' }
+          - { platform: android, os: ubuntu-24.04, viewport: '320' }
+          - { platform: ios, os: macos-26, viewport: native }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
       CI: '1'
       APP_REF: ${{ inputs.app_ref }}
+      REVIEW_WIDTH: ${{ matrix.viewport }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
@@ -123,6 +125,7 @@ jobs:
           disk-size: 2048M
           disable-animations: true
           script: |
+            if [ "$REVIEW_WIDTH" = 320 ]; then adb shell wm size 960x2556; adb shell wm density 480; fi
             adb install native-review/Nyora.apk
             cd nyora-mobile && bash scripts/maestro.sh "$(adb get-serialno)"
       - if: matrix.platform == 'ios'
@@ -155,7 +158,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reviewed-${{ matrix.platform }}-reading-smoke
+          name: reviewed-${{ matrix.platform }}-${{ matrix.viewport }}-reading-smoke
           path: nyora-mobile/build/smoke
           include-hidden-files: true
           if-no-files-found: ignore
