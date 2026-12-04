@@ -41,6 +41,20 @@ appId: xyz.nyora.reader.mobile
 - takeScreenshot: discover
 - tapOn:
     id: tab-Sources
+- assertVisible:
+    id: source-catalogue-all
+- tapOn:
+    id: source-query
+- inputText: data:guyacubari
+- hideKeyboard
+- tapOn:
+    id: source-data:guyacubari
+- extendedWaitUntil:
+    visible:
+      id: manga-0
+    timeout: 90000
+- takeScreenshot: other-source-browse
+- tapOn: Back
 - tapOn:
     id: source-query
 - inputText: ${SOURCE_ID}

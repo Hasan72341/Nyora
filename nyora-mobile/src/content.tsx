@@ -58,10 +58,12 @@ export function Sources({ open }: { open: Open }) {
     [query, setQuery] = useState(""),
     [languagesOpen, setLanguagesOpen] = useState(false),
     [pinned, setPinned] = useState(false),
-    [catalogue, setCatalogue] = useState(false),
+    [catalogue, setCatalogue] = useState(true),
+    [sourceLanguage, setSourceLanguage] = useState(""),
     prefs = store.preferences,
     all = result.data?.entries || [];
-  const sources = filterSources(all, { ...prefs, query }).filter(
+  const available = filterSources(all, { ...prefs, lang: sourceLanguage, query });
+  const sources = available.filter(
     (source) =>
       (catalogue || prefs.installedSources.includes(source.id)) &&
       (!pinned || prefs.pins.includes(source.id)),
@@ -89,14 +91,31 @@ export function Sources({ open }: { open: Open }) {
             style={{ gap: 12, paddingBottom: 16, backgroundColor: t.paper }}
           >
             <Words kind="title">
-              {catalogue ? "Source catalogue" : "Sources"}{" "}
+              Sources{" "}
               <Words kind="small">{sources.length}</Words>
             </Words>
-            <Button
-              compact
-              label={catalogue ? "Installed sources" : "Source catalogue"}
-              onPress={() => setCatalogue(!catalogue)}
-            />
+            <View style={s.wrap}>
+              <Button
+                id="source-catalogue-all"
+                compact
+                label={"All sources (" + available.length + ")"}
+                selected={catalogue}
+                onPress={() => setCatalogue(true)}
+              />
+              <Button
+                id="source-catalogue-installed"
+                compact
+                label={
+                  "Installed (" +
+                  available.filter((source) =>
+                    prefs.installedSources.includes(source.id),
+                  ).length +
+                  ")"
+                }
+                selected={!catalogue}
+                onPress={() => setCatalogue(false)}
+              />
+            </View>
             <Field
               value={query}
               change={setQuery}
@@ -107,10 +126,10 @@ export function Sources({ open }: { open: Open }) {
               <Button
                 compact
                 label={
-                  prefs.lang
-                    ? prefs.lang === "en"
+                  sourceLanguage
+                    ? sourceLanguage === "en"
                       ? "English"
-                      : prefs.lang.toUpperCase()
+                      : sourceLanguage.toUpperCase()
                     : "All languages"
                 }
                 onPress={() => setLanguagesOpen(true)}
@@ -138,7 +157,16 @@ export function Sources({ open }: { open: Open }) {
           ) : (
             <Empty
               title="No matching sources"
-              description="Try a different name or language, or turn off pinned only."
+              description={
+                catalogue
+                  ? "Try a different name or language, or turn off pinned only."
+                  : "Browse all sources to find and install more."
+              }
+              action={
+                !catalogue
+                  ? { label: "Browse all sources", onPress: () => setCatalogue(true) }
+                  : undefined
+              }
             />
           )
         }
@@ -240,9 +268,9 @@ export function Sources({ open }: { open: Open }) {
                     : lang.toUpperCase()
                   : "All languages"
               }
-              selected={prefs.lang === lang}
+              selected={sourceLanguage === lang}
               onPress={() => {
-                store.setPreferences({ lang });
+                setSourceLanguage(lang);
                 setLanguagesOpen(false);
               }}
             />
