@@ -1,6 +1,6 @@
 {
-  "sdkSha256": "6950c144b67a4d231a8ceef24814cb0adc308d19bb9db4d4658662fb185e18f8",
-  "appCommit": "722ee2e4109acb816a8d5aa341c67fe25fcfac87",
-  "appInputsCommit": "722ee2e4109acb816a8d5aa341c67fe25fcfac87",
-  "tag": "mobile-app-722ee2e4109acb816a8d5aa341c67fe25fcfac87-6950c144b67a4d231a8ceef24814cb0adc308d19bb9db4d4658662fb185e18f8"
+  "sdkSha256": "13fc096a55ff84c11ad42629303fad211d93d6fdb9c28be9ca04260294a78c3b",
+  "appCommit": "dd3b4216194ca38e59356268f03edbceea869d59",
+  "appInputsCommit": "78b8c611513e6a43d55e1eb9efaeae9eed6893c4",
+  "tag": "mobile-app-dd3b4216194ca38e59356268f03edbceea869d59-13fc096a55ff84c11ad42629303fad211d93d6fdb9c28be9ca04260294a78c3b"
 }
