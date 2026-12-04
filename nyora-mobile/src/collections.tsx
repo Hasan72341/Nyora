@@ -201,9 +201,18 @@ export function Collections({
                 <Pressable
                   accessibilityRole="button"
                   testID={screen.toLowerCase() + "-" + index}
-                  accessibilityLabel={
-                    entry.manga.title + " " + entry.chapter.title
-                  }
+                  accessibilityLabel={[
+                    entry.manga.title,
+                    entry.chapter.title,
+                    page !== undefined
+                      ? "Page " + (page + 1)
+                      : "total" in entry
+                        ? entry.total + " pages"
+                        : "",
+                    sourceLabel(entry.manga.sourceId),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                   onPress={() => open({ screen: "Reader", ref: entry, page })}
                   style={[s.inline, { alignItems: "flex-start", gap: 13 }]}
                 >
